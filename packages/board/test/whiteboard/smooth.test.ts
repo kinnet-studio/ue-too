@@ -87,17 +87,7 @@ describe('smoothStroke', () => {
 
     it('a coarse circle becomes round', () => {
         expect(roundness(circle, 50)).toBeCloseTo(1.7, 2);
-        const smoothed = smoothStroke(circle, options);
-        // From the second sample to the second-to-last every segment has
-        // both neighbours. The first and last are one-sided: they leave the
-        // stroke's end along the chord, so they round less (about 0.9)
-        const inner = smoothed.slice(
-            indexOfPoint(smoothed, circle[1]!),
-            indexOfPoint(smoothed, circle[10]!) + 1
-        );
-        expect(inner.length).toBeGreaterThan(10);
-        expect(roundness(inner, 50)).toBeLessThan(0.5);
-        expect(roundness(smoothed, 50)).toBeLessThan(1);
+        expect(roundness(smoothStroke(circle, options), 50)).toBeLessThan(0.5);
     });
 
     it('a zigzag keeps its corners', () => {
@@ -188,27 +178,40 @@ describe('smoothStroke', () => {
 describe('smoothSegment', () => {
     const [from, to, next] = turn(40) as [PointPair, PointPair, PointPair];
 
-    it('treats a missing neighbour as the reflection across its end', () => {
-        const oneSided = smoothSegment(null, from, to, next, options);
-        expect(oneSided.length).toBeGreaterThan(0);
-        expect(oneSided).toEqual(
+    it('extends a missing neighbour along the parabola through the other three', () => {
+        const missingPrev = smoothSegment(null, from, to, next, options);
+        expect(missingPrev.length).toBeGreaterThan(0);
+        expect(missingPrev).toEqual(
             smoothSegment(
-                [2 * from[0] - to[0], 2 * from[1] - to[1]],
+                [
+                    3 * from[0] - 3 * to[0] + next[0],
+                    3 * from[1] - 3 * to[1] + next[1],
+                ],
                 from,
                 to,
                 next,
                 options
             )
         );
-        expect(smoothSegment(from, to, next, null, options)).toEqual(
+        // Segment to → next with `from` before it and nothing after
+        const missingNext = smoothSegment(from, to, next, null, options);
+        expect(missingNext.length).toBeGreaterThan(0);
+        expect(missingNext).toEqual(
             smoothSegment(
                 from,
                 to,
                 next,
-                [2 * next[0] - to[0], 2 * next[1] - to[1]],
+                [
+                    3 * next[0] - 3 * to[0] + from[0],
+                    3 * next[1] - 3 * to[1] + from[1],
+                ],
                 options
             )
         );
+    });
+
+    it('a segment with neither neighbour stays straight', () => {
+        expect(smoothSegment(null, from, to, null, options)).toEqual([]);
     });
 
     it('adds nothing to a segment shorter than minSegment', () => {

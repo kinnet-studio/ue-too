@@ -63,10 +63,12 @@ export function isCorner(
  * segment is shorter than `minSegment`.
  *
  * @remarks
- * A `null` neighbour is a one-sided end: it is taken as the reflection of the
- * segment's far end (`2·from − to`, `2·to − from`), so the curve meets that
- * end along the segment. With both neighbours `null` the segment is straight
- * and gains no points.
+ * A `null` neighbour is a one-sided end (a stroke's end, or a corner): it is
+ * extended along the parabola through the three known points
+ * (`3·from − 3·to + next`, `3·to − 3·from + prev`), so the curve keeps
+ * bending as the samples on its side do and ignores anything across the
+ * end. With both neighbours `null` the segment stays straight and gains no
+ * points.
  *
  * @group Whiteboard Geometry
  */
@@ -77,11 +79,20 @@ export function smoothSegment(
     next: PointPair | null,
     options: SmoothOptions
 ): PointPair[] {
-    if (Math.hypot(to[0] - from[0], to[1] - from[1]) < options.minSegment) {
+    if (
+        (prev === null && next === null) ||
+        Math.hypot(to[0] - from[0], to[1] - from[1]) < options.minSegment
+    ) {
         return [];
     }
-    const p0: PointPair = prev ?? [2 * from[0] - to[0], 2 * from[1] - to[1]];
-    const p3: PointPair = next ?? [2 * to[0] - from[0], 2 * to[1] - from[1]];
+    const p0: PointPair = prev ?? [
+        3 * from[0] - 3 * to[0] + next![0],
+        3 * from[1] - 3 * to[1] + next![1],
+    ];
+    const p3: PointPair = next ?? [
+        3 * to[0] - 3 * from[0] + prev![0],
+        3 * to[1] - 3 * from[1] + prev![1],
+    ];
     const t1 = knotGap(p0, from);
     const t2 = t1 + knotGap(from, to);
     const t3 = t2 + knotGap(to, p3);
