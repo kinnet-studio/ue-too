@@ -111,6 +111,26 @@ describe('PointerInput', () => {
         expect(last().dragging).toBe(false);
     });
 
+    it('pen hover moves report pressed: false', () => {
+        const { input, names, last } = setup();
+        input.move(mouse(4, 4, { pointerType: 'pen' }));
+        expect(names()).toEqual(['pointerMove']);
+        expect(last().pressed).toBe(false);
+    });
+
+    it('leave reports pointerLeave when nothing is pressed', () => {
+        const { input, names } = setup();
+        input.leave(mouse(4, 4));
+        expect(names()).toEqual(['pointerLeave']);
+    });
+
+    it('leave during a press reports nothing', () => {
+        const { input, names } = setup();
+        input.down(mouse(0, 0));
+        input.leave(mouse(4, 4));
+        expect(names()).toEqual(['pointerDown']);
+    });
+
     it('touch moves without a press are not hovers', () => {
         const { input, names } = setup();
         input.move(touch(1, 4, 4));

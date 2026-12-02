@@ -107,6 +107,18 @@ export function createEraserTool(
             IDLE: {
                 enter: ctx => ctx.setCursor('crosshair'),
                 reactions: {
+                    // Hovering (mouse or pen) shows the circle; a finger
+                    // has no hover, so nothing arrives here for touch
+                    pointerMove: {
+                        action: (ctx, p) => {
+                            ctx.overlay.eraser = p.world;
+                        },
+                    },
+                    pointerLeave: {
+                        action: ctx => {
+                            ctx.overlay.eraser = null;
+                        },
+                    },
                     pointerDown: {
                         action: (ctx, p) => {
                             ctx.history.begin();
@@ -130,10 +142,22 @@ export function createEraserTool(
                         },
                     },
                     pointerUp: {
-                        action: ctx => ctx.history.end(),
+                        action: (ctx, p) => {
+                            ctx.history.end();
+                            // A lifted finger leaves nothing to hover with
+                            if (p.pointerType === 'touch') {
+                                ctx.overlay.eraser = null;
+                            }
+                        },
                         defaultTargetState: 'IDLE',
                     },
-                    cancel: cancelGesture,
+                    cancel: {
+                        action: ctx => {
+                            cancelGesture.action(ctx);
+                            ctx.overlay.eraser = null;
+                        },
+                        defaultTargetState: 'IDLE',
+                    },
                 },
             },
         },

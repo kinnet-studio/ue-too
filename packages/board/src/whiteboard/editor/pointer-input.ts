@@ -25,6 +25,7 @@ export interface PointerInputDeps {
             | 'pointerMove'
             | 'pointerUp'
             | 'doubleClick'
+            | 'pointerLeave'
             | 'cancel',
         payload: ToolPointer | {}
     ): void;
@@ -135,7 +136,7 @@ export class PointerInput {
             );
             return;
         }
-        if (this._down.size > 0 || s.pointerType !== 'mouse') return;
+        if (this._down.size > 0 || s.pointerType === 'touch') return;
         const owned = this._deps.ownsPointer(s.client);
         if (owned !== this._overOwned) {
             this._overOwned = owned;
@@ -147,6 +148,13 @@ export class PointerInput {
                 this.pointer(s, false, false, { x: 0, y: 0 })
             );
         }
+    }
+
+    /** The pointer left the canvas: tools hide their hover feedback (ignored mid-press) */
+    leave(s: PointerSample): void {
+        if (this._press || this._middle || this._down.size > 0) return;
+        if (s.pointerType === 'touch') return;
+        this._deps.dispatch('pointerLeave', {});
     }
 
     up(s: PointerSample): void {

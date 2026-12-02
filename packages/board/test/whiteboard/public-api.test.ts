@@ -44,6 +44,7 @@ const PUBLIC = [
     'DEFAULT_THEME',
     'ShapePainter',
     'drawSelectionOverlay',
+    'drawEraserCursor',
     // editor
     'TOOL_NAMES',
     'PointerInput',

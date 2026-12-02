@@ -19,7 +19,11 @@ import {
     type TextEnv,
     textFont,
 } from '../geometry/text';
-import { type Handle, drawSelectionOverlay } from '../render/overlay';
+import {
+    type Handle,
+    drawEraserCursor,
+    drawSelectionOverlay,
+} from '../render/overlay';
 import { ShapePainter } from '../render/painter';
 import { DEFAULT_THEME, type WhiteboardTheme } from '../render/theme';
 import {
@@ -340,6 +344,17 @@ export class Editor {
             this._painter.paint(ctx, shape, this._theme, this._env, {
                 hideText: shape.id === this._editingId,
             });
+        }
+        if (this.tool === 'eraser' && this._overlay.eraser) {
+            drawEraserCursor(
+                ctx,
+                {
+                    center: this._overlay.eraser,
+                    radius: this._eraserWidth / 2 / zoom,
+                    zoom,
+                },
+                this._theme
+            );
         }
         drawSelectionOverlay(
             ctx,
@@ -827,6 +842,7 @@ export class Editor {
         };
         const move = (e: PointerEvent) => this.input.move(sample(e));
         const up = (e: PointerEvent) => this.input.up(sample(e));
+        const leave = (e: PointerEvent) => this.input.leave(sample(e));
         const cancel = () => this.input.cancel();
         const lost = (e: PointerEvent) => this.input.lostCapture(e.pointerId);
         // The board only records touches while two fingers are down. Keep its
@@ -846,6 +862,7 @@ export class Editor {
         canvas.addEventListener('pointerdown', down);
         canvas.addEventListener('pointermove', move);
         canvas.addEventListener('pointerup', up);
+        canvas.addEventListener('pointerleave', leave);
         canvas.addEventListener('pointercancel', cancel);
         canvas.addEventListener('lostpointercapture', lost);
         canvas.addEventListener('touchmove', touchMove, { passive: true });
@@ -865,6 +882,7 @@ export class Editor {
             canvas.removeEventListener('pointerdown', down);
             canvas.removeEventListener('pointermove', move);
             canvas.removeEventListener('pointerup', up);
+            canvas.removeEventListener('pointerleave', leave);
             canvas.removeEventListener('pointercancel', cancel);
             canvas.removeEventListener('lostpointercapture', lost);
             canvas.removeEventListener('touchmove', touchMove);

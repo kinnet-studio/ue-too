@@ -4,6 +4,7 @@ import { WhiteboardDocument } from '../../src/whiteboard/document/document';
 import type { PenShape, Shape } from '../../src/whiteboard/document/types';
 import type { Editor, EditorOptions } from '../../src/whiteboard/editor/editor';
 import type { PointPair } from '../../src/whiteboard/geometry/simplify';
+import { fakeContext } from './fake-canvas';
 import {
     arrow,
     click,
@@ -17,6 +18,7 @@ import {
     pen,
     rect,
     text,
+    touch,
     wait,
 } from './helpers';
 
@@ -356,5 +358,74 @@ describe('eraser width', () => {
         expect(editor.getState().eraserWidth).toBe(1);
         editor.setEraserWidth(Number.NaN);
         expect(editor.getState().eraserWidth).toBe(1);
+    });
+});
+
+describe('eraser cursor', () => {
+    const arcs = (editor: Editor) => {
+        const ctx = fakeContext();
+        editor.draw(ctx);
+        return ctx.called('arc');
+    };
+
+    it("hovering shows a circle of the eraser's width", () => {
+        const { editor } = eraserOn([]);
+        editor.input.move(mouse(100, 50));
+        const calls = arcs(editor);
+        expect(calls).toHaveLength(1);
+        expect(calls[0]!.args).toEqual([100, 50, 8, 0, 2 * Math.PI]);
+    });
+
+    it('the circle keeps its size on screen when zoomed', () => {
+        const { board, editor } = eraserOn([]);
+        board.camera.setZoomLevel(2);
+        editor.input.move(mouse(100, 50));
+        const calls = arcs(editor);
+        expect(calls).toHaveLength(1);
+        expect(calls[0]!.args[2]).toBe(4);
+    });
+
+    it('leaving the canvas hides it', () => {
+        const { editor } = eraserOn([]);
+        editor.input.move(mouse(100, 50));
+        editor.input.leave(mouse(100, 50));
+        expect(arcs(editor)).toHaveLength(0);
+    });
+
+    it('a finger shows it only while pressed', () => {
+        const { editor } = eraserOn([]);
+        editor.input.down(touch(2, 100, 50));
+        editor.input.move(touch(2, 110, 50));
+        expect(arcs(editor)).toHaveLength(1);
+        editor.input.up(touch(2, 110, 50));
+        expect(arcs(editor)).toHaveLength(0);
+    });
+
+    it('cancel hides the circle', () => {
+        const { editor } = eraserOn([]);
+        editor.input.down(touch(2, 100, 50));
+        editor.input.move(touch(2, 110, 50));
+        expect(arcs(editor)).toHaveLength(1);
+        editor.input.cancel();
+        expect(arcs(editor)).toHaveLength(0);
+    });
+
+    it('other tools show no circle', () => {
+        const { editor } = makeEditor({ initialTool: 'pen' });
+        editor.input.move(mouse(100, 50));
+        expect(arcs(editor)).toHaveLength(0);
+    });
+
+    it('a pen hover shows it', () => {
+        const { editor } = eraserOn([]);
+        editor.input.move(mouse(100, 50, { pointerType: 'pen' }));
+        expect(arcs(editor)).toHaveLength(1);
+    });
+
+    it('setEraserWidth resizes it', () => {
+        const { editor } = eraserOn([]);
+        editor.setEraserWidth(32);
+        editor.input.move(mouse(100, 50));
+        expect(arcs(editor)[0]!.args[2]).toBe(16);
     });
 });

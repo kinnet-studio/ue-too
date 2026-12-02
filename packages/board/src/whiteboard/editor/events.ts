@@ -80,6 +80,8 @@ export type ToolEvents = {
     pointerMove: ToolPointer;
     pointerUp: ToolPointer;
     doubleClick: ToolPointer;
+    /** The pointer left the canvas with nothing pressed */
+    pointerLeave: {};
     /** The gesture under way is abandoned: revert it */
     cancel: {};
     /** Switch to the tool the editor asked for (the editor machine only) */
