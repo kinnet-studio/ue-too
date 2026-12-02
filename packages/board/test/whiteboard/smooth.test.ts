@@ -61,6 +61,116 @@ function allFinite(points: PointPair[]): boolean {
     return points.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y));
 }
 
+// Samples from the origin, heading along the x axis: each step first turns
+// by `degrees`, then goes `length`
+function chain(steps: [length: number, degrees: number][]): PointPair[] {
+    const samples: PointPair[] = [[0, 0]];
+    let heading = 0;
+    steps.forEach(([length, degrees]) => {
+        heading += (degrees * Math.PI) / 180;
+        const [x, y] = samples[samples.length - 1]!;
+        samples.push([
+            x + length * Math.cos(heading),
+            y + length * Math.sin(heading),
+        ]);
+    });
+    return samples;
+}
+
+// The centripetal Catmull–Rom curve between p1 and p2 at u in [0, 1],
+// evaluated independently of the module (Barry–Goldman pyramid)
+function catmullRom(
+    p0: PointPair,
+    p1: PointPair,
+    p2: PointPair,
+    p3: PointPair,
+    u: number
+): PointPair {
+    const gap = (a: PointPair, b: PointPair) =>
+        Math.max(Math.sqrt(Math.hypot(b[0] - a[0], b[1] - a[1])), 1e-9);
+    const lerp = (a: PointPair, b: PointPair, s: number): PointPair => [
+        a[0] + (b[0] - a[0]) * s,
+        a[1] + (b[1] - a[1]) * s,
+    ];
+    const t1 = gap(p0, p1);
+    const t2 = t1 + gap(p1, p2);
+    const t3 = t2 + gap(p2, p3);
+    const t = t1 + (t2 - t1) * u;
+    const a1 = lerp(p0, p1, t / t1);
+    const a2 = lerp(p1, p2, (t - t1) / (t2 - t1));
+    const a3 = lerp(p2, p3, (t - t2) / (t3 - t2));
+    return lerp(
+        lerp(a1, a2, t / t2),
+        lerp(a2, a3, (t - t1) / (t3 - t1)),
+        (t - t1) / (t2 - t1)
+    );
+}
+
+function distanceToPolyline(p: PointPair, polyline: PointPair[]): number {
+    let nearest = Infinity;
+    for (let i = 0; i < polyline.length - 1; i++) {
+        const [ax, ay] = polyline[i]!;
+        const [bx, by] = polyline[i + 1]!;
+        const dx = bx - ax;
+        const dy = by - ay;
+        const lengthSq = dx * dx + dy * dy;
+        const s =
+            lengthSq === 0
+                ? 0
+                : Math.max(
+                      0,
+                      Math.min(
+                          1,
+                          ((p[0] - ax) * dx + (p[1] - ay) * dy) / lengthSq
+                      )
+                  );
+        nearest = Math.min(
+            nearest,
+            Math.hypot(p[0] - ax - s * dx, p[1] - ay - s * dy)
+        );
+    }
+    return nearest;
+}
+
+// How far the true curve of every segment strays from smoothStroke's
+// polyline, sampling each segment densely. Neighbours follow smoothStroke's
+// rule; a missing one is extended along the parabola, and a segment missing
+// both (or shorter than minSegment) is its own chord
+function worstDeviation(samples: PointPair[], opts: SmoothOptions): number {
+    const polyline = smoothStroke(samples, opts);
+    const last = samples.length - 1;
+    const corner = (i: number) =>
+        isCorner(
+            samples[i - 1]!,
+            samples[i]!,
+            samples[i + 1]!,
+            opts.cornerAngle
+        );
+    let worst = 0;
+    for (let j = 0; j < last; j++) {
+        const from = samples[j]!;
+        const to = samples[j + 1]!;
+        const prev = j === 0 || corner(j) ? null : samples[j - 1]!;
+        const next = j + 1 === last || corner(j + 1) ? null : samples[j + 2]!;
+        const short =
+            Math.hypot(to[0] - from[0], to[1] - from[1]) < opts.minSegment;
+        if ((prev === null && next === null) || short) continue;
+        const p0: PointPair = prev ?? [
+            3 * from[0] - 3 * to[0] + next![0],
+            3 * from[1] - 3 * to[1] + next![1],
+        ];
+        const p3: PointPair = next ?? [
+            3 * to[0] - 3 * from[0] + prev![0],
+            3 * to[1] - 3 * from[1] + prev![1],
+        ];
+        for (let i = 0; i <= 400; i++) {
+            const onCurve = catmullRom(p0, from, to, p3, i / 400);
+            worst = Math.max(worst, distanceToPolyline(onCurve, polyline));
+        }
+    }
+    return worst;
+}
+
 describe('smoothStroke', () => {
     const circle = arc(12, 50, Math.PI / 6);
 
@@ -72,6 +182,59 @@ describe('smoothStroke', () => {
             [30, 0],
         ];
         expect(smoothStroke(samples, options)).toEqual(samples);
+    });
+
+    it('a straight stroke with uneven spacing gains no points', () => {
+        const xs = [0, 1, 3, 7, 15, 31];
+        const along = xs.map((x): PointPair => [x, 0]);
+        const diagonal = xs.map(
+            (x): PointPair => [10 + x * Math.cos(0.7), -5 + x * Math.sin(0.7)]
+        );
+        const dense = { ...options, minSegment: 0 };
+        expect(smoothStroke(along, dense)).toEqual(along);
+        expect(smoothStroke(diagonal, dense)).toEqual(diagonal);
+    });
+
+    it('an S-bend is flattened within tolerance', () => {
+        // Turn one way then back by the same angle: the middle segment
+        // bends both ways and crosses its chord at its midpoint
+        for (const [degrees, length] of [
+            [35, 20],
+            [59, 40],
+        ] as const) {
+            const samples = chain([
+                [length, 0],
+                [length, degrees],
+                [length, -degrees],
+            ]);
+            expect(worstDeviation(samples, options)).toBeLessThanOrEqual(
+                0.25 + 1e-9
+            );
+        }
+    });
+
+    it('wavy strokes stay within tolerance', () => {
+        const wave = Array.from(
+            { length: 16 },
+            (_, i): PointPair => [
+                18 * i,
+                30 * Math.sin((2 * Math.PI * 18 * i) / 160),
+            ]
+        );
+        expect(worstDeviation(wave, options)).toBeLessThanOrEqual(0.25 + 1e-9);
+    });
+
+    it('a long segment between short ones stays within tolerance', () => {
+        // Uneven spacing makes the curve speed up and slow down along the
+        // long segment
+        const samples = chain([
+            [5, 0],
+            [100, 50],
+            [5, 50],
+        ]);
+        expect(worstDeviation(samples, options)).toBeLessThanOrEqual(
+            0.25 + 1e-9
+        );
     });
 
     it('passes through every sample, in order', () => {
@@ -212,6 +375,13 @@ describe('smoothSegment', () => {
 
     it('a segment with neither neighbour stays straight', () => {
         expect(smoothSegment(null, from, to, null, options)).toEqual([]);
+    });
+
+    it('cuts a segment into at most 64 pieces', () => {
+        expect(
+            smoothSegment(null, from, to, next, { ...options, tolerance: 1e-9 })
+                .length
+        ).toBe(63);
     });
 
     it('adds nothing to a segment shorter than minSegment', () => {
