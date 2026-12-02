@@ -228,10 +228,10 @@ function hachure(
     return ops;
 }
 
-// The pen's stroke, straight through every point it was drawn through: the
-// points are what the hand drew (dense while drawing, thinned to within half
-// a screen pixel when it ends), so no smoothing or wobble is added, and the
-// stroke doesn't change shape when the pen lifts
+// The pen's stroke, straight through every point it stores: the points are the
+// stroke as the pen left it (smoothed while drawing, thinned when it ends), so
+// the renderer adds no smoothing or wobble of its own, and the stroke doesn't
+// change shape when the pen lifts
 function penOps(shape: Extract<Shape, { type: 'pen' }>): PathOp[] {
     const [first, ...rest] = shape.points.map(
         ([x, y]): Pair => [shape.x + x, shape.y + y]

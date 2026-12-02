@@ -60,12 +60,12 @@ function addSample(
     // Whether sample n − 1 is a corner, where the segments on both sides end
     const corner = isCorner(older, previous, newest, options.cornerAngle);
     // Whether segment n − 2 starts one-sided: at the stroke's start or a corner
-    const startsAtEnd =
+    const startsOneSided =
         n === 2 ||
         isCorner(samples[n - 3]!, older, previous, options.cornerAngle);
     settled.push(
         ...smoothSegment(
-            startsAtEnd ? null : samples[n - 3]!,
+            startsOneSided ? null : samples[n - 3]!,
             older,
             previous,
             corner ? null : newest,

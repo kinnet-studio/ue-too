@@ -134,8 +134,10 @@ export function isCorner(
 /**
  * The points strictly between `from` and `to` on the centripetal
  * Catmull–Rom curve through `prev`, `from`, `to`, `next`: evenly spaced along
- * the curve's parameter, and as few as keep the line through them within
- * `tolerance` of the curve (at most 63). `[]` when the segment is straight or
+ * the curve's parameter, enough that the line through them stays within
+ * `tolerance` of the curve. The count comes from a conservative bound, so it
+ * may be a few more than strictly needed, and it is capped at 63 points: past
+ * that the tolerance may not hold. `[]` when the segment is straight or
  * shorter than `minSegment`.
  *
  * @remarks

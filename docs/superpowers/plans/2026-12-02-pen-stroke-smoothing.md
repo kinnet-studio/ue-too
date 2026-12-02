@@ -44,6 +44,8 @@
   - `export function smoothSegment(prev: PointPair | null, from: PointPair, to: PointPair, next: PointPair | null, options: SmoothOptions): PointPair[]` — the points strictly between `from` and `to` on the curve; `[]` when `|to − from| < minSegment`. A `null` neighbour is a one-sided end: use the reflection (`prev = 2·from − to`, `next = 2·to − from`).
   - `export function smoothStroke(samples: PointPair[], options: SmoothOptions): PointPair[]` — every sample in order, with each segment's `smoothSegment` points between. Segment `j` (`samples[j] → samples[j+1]`) gets `prev = samples[j−1]` unless `j = 0` or `samples[j]` is a corner (then `null`), and `next = samples[j+2]` unless `j + 1` is the last index or `samples[j+1]` is a corner (then `null`).
 
+> **Superseded during execution:** the one-sided-end reflection and the midpoint flattening rule below were replaced. One-sided ends use parabolic extrapolation through the three known samples (`prev = 3·from − 3·to + next`; `next = 3·to − 3·from + prev`), and flattening uses a per-piece cross-chord second-derivative bound (≤ tolerance, collinear runs add nothing, ≤ 64 pieces) because the midpoint rule missed S-bends. The rest of this plan is unchanged.
+
 Flattening rule (not determined by the signatures): evaluate the curve at the segment's parameter midpoint; `d` = its distance from the chord midpoint; split into `k = max(1, ceil(sqrt(d / tolerance)))` equal parameter steps and return the `k − 1` interior points.
 
 - [ ] **Step 1: Write the failing tests** (`options = { cornerAngle: Math.PI / 3, minSegment: 4, tolerance: 0.25 }` unless stated)

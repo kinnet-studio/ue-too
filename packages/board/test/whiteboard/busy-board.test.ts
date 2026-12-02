@@ -66,8 +66,9 @@ describe('a busy board stays responsive', () => {
             document: new WhiteboardDocument(busyBoard()),
             initialTool: 'pen',
         });
-        // A wavy line of 2000 samples, 6 px apart, bending enough that
-        // smoothing fills in points between them
+        // A wavy line of 2000 samples, 6 px apart across and up to ~19 px
+        // apart along the line, bending enough that smoothing fills in
+        // points between them
         const SAMPLES = 2000;
         const at = (i: number) => mouse(i * 6, 600 + 60 * Math.sin(i * 0.3));
         editor.input.down(at(0));
