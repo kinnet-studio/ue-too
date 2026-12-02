@@ -111,7 +111,7 @@ export function createEraserTool(
                     // has no hover, so nothing arrives here for touch
                     pointerMove: {
                         action: (ctx, p) => {
-                            ctx.overlay.eraser = p.world;
+                            ctx.overlay.eraser = p.client;
                         },
                     },
                     pointerLeave: {
@@ -123,7 +123,7 @@ export function createEraserTool(
                         action: (ctx, p) => {
                             ctx.history.begin();
                             last = p.world;
-                            ctx.overlay.eraser = p.world;
+                            ctx.overlay.eraser = p.client;
                             eraseAlong(ctx, p.world, p.world);
                         },
                         defaultTargetState: 'ERASING',
@@ -136,7 +136,7 @@ export function createEraserTool(
                         // Every move cuts, drag or not: re-erasing a spot is
                         // harmless
                         action: (ctx, p) => {
-                            ctx.overlay.eraser = p.world;
+                            ctx.overlay.eraser = p.client;
                             eraseAlong(ctx, last, p.world);
                             last = p.world;
                         },

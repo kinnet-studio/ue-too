@@ -422,6 +422,18 @@ describe('eraser cursor', () => {
         expect(arcs(editor)).toHaveLength(1);
     });
 
+    it('stays under the pointer when the camera pans without a pointer move', () => {
+        const { board, editor } = eraserOn([]);
+        editor.input.move(mouse(100, 50));
+        board.getCameraRig().panByViewPort({ x: 30, y: 0 });
+        const calls = arcs(editor);
+        expect(calls).toHaveLength(1);
+        const world = editor.toWorld({ x: 100, y: 50 });
+        expect(world.x).not.toBe(100);
+        expect(calls[0]!.args[0]).toBeCloseTo(world.x);
+        expect(calls[0]!.args[1]).toBeCloseTo(world.y);
+    });
+
     it('setEraserWidth resizes it', () => {
         const { editor } = eraserOn([]);
         editor.setEraserWidth(32);

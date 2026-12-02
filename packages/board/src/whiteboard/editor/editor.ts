@@ -349,7 +349,7 @@ export class Editor {
             drawEraserCursor(
                 ctx,
                 {
-                    center: this._overlay.eraser,
+                    center: this.toWorld(this._overlay.eraser),
                     radius: this._eraserWidth / 2 / zoom,
                     zoom,
                 },

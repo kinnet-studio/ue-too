@@ -42,7 +42,10 @@ export interface EditorBackground {
 export interface ToolOverlay {
     /** The rubber band being dragged */
     marquee: Box | null;
-    /** Where the eraser's cursor circle is, in world space; null when hidden */
+    /**
+     * Where the eraser's cursor circle is, in client (screen) pixels so it
+     * stays under the pointer when the camera pans; null when hidden
+     */
     eraser: Point | null;
 }
 
