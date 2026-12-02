@@ -85,6 +85,35 @@ describe('editor commands', () => {
         expect(editor.history.canUndo).toBe(false);
     });
 
+    it('undo mid-drag takes back only the gesture under way', () => {
+        const { editor } = makeEditor();
+        editor.setTool('rect');
+        drag(editor, { x: 0, y: 0 }, { x: 50, y: 50 });
+        expect(editor.document.size).toBe(1);
+        editor.setTool('rect');
+        editor.input.down(mouse(100, 100));
+        editor.input.move(mouse(150, 150));
+        expect(editor.document.size).toBe(2);
+        editor.undo();
+        expect(editor.document.size).toBe(1);
+        editor.input.up(mouse(150, 150));
+        expect(editor.document.size).toBe(1);
+        expect(editor.history.canUndo).toBe(true);
+        editor.undo();
+        expect(editor.document.size).toBe(0);
+    });
+
+    it('undo mid-drag that has changed nothing takes back the last step', () => {
+        const { editor } = makeEditor();
+        editor.setTool('rect');
+        drag(editor, { x: 0, y: 0 }, { x: 50, y: 50 });
+        editor.setTool('eraser');
+        editor.input.down(mouse(300, 300));
+        editor.input.move(mouse(320, 300));
+        editor.undo();
+        expect(editor.document.size).toBe(0);
+    });
+
     it('switching tools mid-drag cancels the gesture', () => {
         const { editor } = makeEditor();
         editor.setTool('rect');
