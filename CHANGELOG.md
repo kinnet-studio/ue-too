@@ -1,3 +1,19 @@
+## 0.23.0 (2026-12-02)
+
+### 🚀 Features
+
+- **board:** smooth pen strokes as they are drawn, keeping sharp corners ([#482](https://github.com/kinnet-studio/ue-too/pull/482))
+
+### 🩹 Fixes
+
+- **board:** undo during a gesture takes back only that gesture ([#481](https://github.com/kinnet-studio/ue-too/pull/481))
+
+### ❤️ Thank You
+
+- Claude
+- Claude Opus 5.5
+- vee @niuee
+
 ## 0.22.0 (2026-12-02)
 
 ### 🚀 Features
