@@ -46,4 +46,9 @@ export {
     shortcutFor,
 } from './editor/keyboard';
 export type { EditorBackground } from './editor/tool-context';
-export { Editor, type EditorOptions, type EditorState } from './editor/editor';
+export {
+    DEFAULT_ERASER_WIDTH,
+    Editor,
+    type EditorOptions,
+    type EditorState,
+} from './editor/editor';

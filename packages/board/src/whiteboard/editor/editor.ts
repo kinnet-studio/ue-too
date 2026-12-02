@@ -54,6 +54,17 @@ import { createSegmentTool } from './tools/segment-tool';
 import { createSelectTool } from './tools/select';
 
 /**
+ * The eraser's diameter in screen pixels unless set otherwise.
+ *
+ * @group Whiteboard Editor
+ */
+export const DEFAULT_ERASER_WIDTH = 16;
+
+function clampEraserWidth(width: number): number {
+    return Number.isFinite(width) ? Math.max(1, width) : DEFAULT_ERASER_WIDTH;
+}
+
+/**
  * How to set up an {@link Editor}.
  *
  * @group Whiteboard Editor
@@ -78,6 +89,8 @@ export interface EditorOptions {
     initialTool?: ToolName;
     /** Makes an empty path; `new Path2D()` by default (for hosts without Path2D) */
     createPath?: () => Path2D;
+    /** The eraser's diameter in screen pixels; {@link DEFAULT_ERASER_WIDTH} by default */
+    eraserWidth?: number;
 }
 
 /**
@@ -96,6 +109,8 @@ export interface EditorState {
     canRedo: boolean;
     empty: boolean;
     editingText: boolean;
+    /** The eraser's diameter in screen pixels */
+    eraserWidth: number;
 }
 
 function pointNearBox(p: Point, box: Box, reach: number): boolean {
@@ -118,6 +133,7 @@ function sameState(a: EditorState, b: EditorState): boolean {
         a.canRedo === b.canRedo &&
         a.empty === b.empty &&
         a.editingText === b.editingText &&
+        a.eraserWidth === b.eraserWidth &&
         a.selection.length === b.selection.length &&
         a.selection.every((id, i) => id === b.selection[i]) &&
         JSON.stringify(a.style) === JSON.stringify(b.style) &&
@@ -163,10 +179,12 @@ export class Editor {
     private readonly _overlay: ToolOverlay = {
         marquee: null,
         erasing: new Set(),
+        eraser: null,
     };
     private readonly _services: ToolServices;
     private readonly _env: TextEnv;
     private _style: ShapeStyle = { ...DEFAULT_STYLE };
+    private _eraserWidth = DEFAULT_ERASER_WIDTH;
     private _theme: WhiteboardTheme;
     private _editingId: string | null = null;
     private _textInput: TextInput | undefined;
@@ -191,6 +209,9 @@ export class Editor {
         this.document = options.document ?? new WhiteboardDocument();
         this.history = new History(this.document);
         this._theme = { ...DEFAULT_THEME, ...options.theme };
+        if (options.eraserWidth !== undefined) {
+            this._eraserWidth = clampEraserWidth(options.eraserWidth);
+        }
         this._painter = new ShapePainter({ createPath: options.createPath });
         const overlayParent =
             options.overlayParent ?? options.canvas?.parentElement;
@@ -358,6 +379,16 @@ export class Editor {
         this.emit();
     }
 
+    /**
+     * Sets the eraser's diameter in screen pixels (at least 1; non-finite
+     * widths are ignored)
+     */
+    setEraserWidth(width: number): void {
+        if (!Number.isFinite(width)) return;
+        this._eraserWidth = Math.max(1, width);
+        this.emit();
+    }
+
     /** Removes every shape, as one undo step */
     clear(): void {
         this.cancelGesture();
@@ -475,6 +506,7 @@ export class Editor {
             canRedo: this.history.canRedo,
             empty: this.document.size === 0,
             editingText: this._editingId !== null,
+            eraserWidth: this._eraserWidth,
         };
     }
 
@@ -565,6 +597,7 @@ export class Editor {
     private switchTool(tool: ToolName): void {
         this._overlay.marquee = null;
         this._overlay.erasing.clear();
+        this._overlay.eraser = null;
         // Selections belong to the select tool; drawing starts fresh
         if (tool !== 'select') this._selection.clear();
         this._machineContext.requestedTool = tool;
@@ -609,6 +642,7 @@ export class Editor {
             background: this._background,
             selection: this._selection,
             style: () => this._style,
+            eraserWidth: () => this._eraserWidth,
             setCursor: cursor => {
                 this._toolCursor = cursor;
                 this.applyCursor();

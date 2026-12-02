@@ -44,6 +44,8 @@ export interface ToolOverlay {
     marquee: Box | null;
     /** Shapes the eraser has marked */
     erasing: Set<string>;
+    /** Where the eraser's cursor circle is, in world space; null when hidden */
+    eraser: Point | null;
 }
 
 /**
@@ -68,6 +70,8 @@ export interface ToolServices {
     selection: Selection;
     /** The style the next shape gets */
     style(): ShapeStyle;
+    /** The eraser's diameter in screen pixels */
+    eraserWidth(): number;
     setCursor(cursor: string): void;
     /** Switches tools once the current event is handled, optionally selecting shapes */
     requestTool(tool: ToolName, select?: string[]): void;

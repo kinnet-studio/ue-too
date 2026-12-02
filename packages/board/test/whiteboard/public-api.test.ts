@@ -50,6 +50,7 @@ const PUBLIC = [
     'DomTextInput',
     'shortcutFor',
     'Editor',
+    'DEFAULT_ERASER_WIDTH',
 ];
 
 describe('@ue-too/board/whiteboard', () => {

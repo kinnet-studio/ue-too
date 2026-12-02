@@ -88,3 +88,30 @@ describe('the eraser', () => {
         expect(editor.history.canUndo).toBe(false);
     });
 });
+
+describe('eraser width', () => {
+    it('defaults to 16 screen pixels', () => {
+        expect(makeEditor().editor.getState().eraserWidth).toBe(16);
+    });
+    it('takes a width from the options', () => {
+        expect(
+            makeEditor({ eraserWidth: 24 }).editor.getState().eraserWidth
+        ).toBe(24);
+    });
+    it('setEraserWidth updates the state and tells listeners once', () => {
+        const { editor } = makeEditor();
+        const seen: number[] = [];
+        editor.subscribe(s => seen.push(s.eraserWidth));
+        editor.setEraserWidth(32);
+        expect(seen).toEqual([32]);
+    });
+    it('clamps to at least 1 and ignores non-finite widths', () => {
+        const { editor } = makeEditor();
+        editor.setEraserWidth(0);
+        expect(editor.getState().eraserWidth).toBe(1);
+        editor.setEraserWidth(-5);
+        expect(editor.getState().eraserWidth).toBe(1);
+        editor.setEraserWidth(Number.NaN);
+        expect(editor.getState().eraserWidth).toBe(1);
+    });
+});
