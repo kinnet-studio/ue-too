@@ -53,7 +53,10 @@ interface Press {
  * cancels it, and everything is ignored until every pointer is up: two
  * fingers belong to the board's pinch and pan. A press becomes a drag past
  * 5 screen pixels; two clicks close in time and space also report
- * a `doubleClick`. A mouse hovering reports moves with `pressed: false`.
+ * a `doubleClick`. A mouse or pen hovering reports moves with
+ * `pressed: false` (touch never hovers). When a hovering pointer leaves the
+ * canvas, `leave` dispatches `pointerLeave` so tools hide their hover
+ * feedback.
  *
  * @group Whiteboard Editor
  */

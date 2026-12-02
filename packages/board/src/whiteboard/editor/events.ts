@@ -59,7 +59,7 @@ export interface ToolPointer {
      * becomes a drag, and the first drag move measures from the press
      */
     delta: Point;
-    /** Whether a press is under way (false for a mouse hovering) */
+    /** Whether a press is under way (false for a mouse or pen hovering) */
     pressed: boolean;
     /** Whether the press has moved past 5 screen pixels */
     dragging: boolean;
