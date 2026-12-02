@@ -21,16 +21,27 @@ describe('a busy board stays responsive', () => {
             document: new WhiteboardDocument(busyBoard()),
             initialTool: 'eraser',
         });
+        // Counts only the timed moves' edits, so the budget can't quietly go
+        // back to timing a sweep that cuts nothing
+        let timing = false;
+        let cuts = 0;
+        editor.document.subscribe(() => {
+            if (timing) cuts++;
+        });
         const times: number[] = [];
         for (let run = 0; run < 20; run++) {
-            const y = 30 + (run % 10) * 120;
+            // Along the baseline of a pen row (rows 8 to 17)
+            const y = 960 + (run % 10) * 120;
             editor.input.down(mouse(0, y));
             editor.input.move(mouse(10, y));
+            timing = true;
             const started = performance.now();
             editor.input.move(mouse(110, y));
             times.push(performance.now() - started);
+            timing = false;
             editor.input.cancel();
         }
+        expect(cuts).toBeGreaterThan(0);
         expect(median(times)).toBeLessThan(ERASE_MOVE_BUDGET_MS);
     });
 
