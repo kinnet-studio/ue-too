@@ -1,3 +1,20 @@
+## 0.22.0 (2026-12-02)
+
+### 🚀 Features
+
+- **board:** add a world-anchor zoom-and-pan path ([#479](https://github.com/kinnet-studio/ue-too/pull/479))
+- **board:** a partial eraser that cuts pen strokes live ([#480](https://github.com/kinnet-studio/ue-too/pull/480))
+
+### 🩹 Fixes
+
+- **board:** keep whiteboard pen strokes as drawn when the pen lifts ([#477](https://github.com/kinnet-studio/ue-too/pull/477))
+
+### ❤️ Thank You
+
+- Claude
+- Claude Opus 5.5
+- vee @niuee
+
 ## 0.21.0 (2026-11-16)
 
 ### 🚀 Features
