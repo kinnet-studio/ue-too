@@ -98,10 +98,25 @@ describe('PointerInput', () => {
         expect(names()).toEqual([]);
         input.move(mouse(150, 0));
         expect(cursors.at(-1)).toBe('pointer');
-        expect(names()).toEqual([]);
+        expect(names()).toEqual(['pointerLeave']);
         input.move(mouse(10, 0));
         expect(cursors.at(-1)).toBe(null);
-        expect(names()).toEqual(['pointerMove']);
+        expect(names()).toEqual(['pointerLeave', 'pointerMove']);
+    });
+
+    it('a hover entering an owned spot reports pointerLeave once', () => {
+        const { input, names } = setup({
+            ownsPointer: client => client.x > 100,
+        });
+        input.move(mouse(10, 0));
+        input.move(mouse(150, 0));
+        input.move(mouse(160, 0));
+        input.move(mouse(170, 0));
+        expect(names()).toEqual(['pointerMove', 'pointerLeave']);
+        input.move(mouse(20, 0));
+        expect(names()).toEqual(['pointerMove', 'pointerLeave', 'pointerMove']);
+        input.move(mouse(150, 0));
+        expect(names().at(-1)).toBe('pointerLeave');
     });
 
     it('hover moves report pressed: false', () => {
@@ -109,6 +124,26 @@ describe('PointerInput', () => {
         input.move(mouse(4, 4));
         expect(last().pressed).toBe(false);
         expect(last().dragging).toBe(false);
+    });
+
+    it('pen hover moves report pressed: false', () => {
+        const { input, names, last } = setup();
+        input.move(mouse(4, 4, { pointerType: 'pen' }));
+        expect(names()).toEqual(['pointerMove']);
+        expect(last().pressed).toBe(false);
+    });
+
+    it('leave reports pointerLeave when nothing is pressed', () => {
+        const { input, names } = setup();
+        input.leave(mouse(4, 4));
+        expect(names()).toEqual(['pointerLeave']);
+    });
+
+    it('leave during a press reports nothing', () => {
+        const { input, names } = setup();
+        input.down(mouse(0, 0));
+        input.leave(mouse(4, 4));
+        expect(names()).toEqual(['pointerDown']);
     });
 
     it('touch moves without a press are not hovers', () => {

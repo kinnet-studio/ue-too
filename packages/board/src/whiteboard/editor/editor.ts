@@ -19,7 +19,11 @@ import {
     type TextEnv,
     textFont,
 } from '../geometry/text';
-import { type Handle, drawSelectionOverlay } from '../render/overlay';
+import {
+    type Handle,
+    drawEraserCursor,
+    drawSelectionOverlay,
+} from '../render/overlay';
 import { ShapePainter } from '../render/painter';
 import { DEFAULT_THEME, type WhiteboardTheme } from '../render/theme';
 import {
@@ -54,6 +58,17 @@ import { createSegmentTool } from './tools/segment-tool';
 import { createSelectTool } from './tools/select';
 
 /**
+ * The eraser's diameter in screen pixels unless set otherwise.
+ *
+ * @group Whiteboard Editor
+ */
+export const DEFAULT_ERASER_WIDTH = 16;
+
+function clampEraserWidth(width: number): number {
+    return Number.isFinite(width) ? Math.max(1, width) : DEFAULT_ERASER_WIDTH;
+}
+
+/**
  * How to set up an {@link Editor}.
  *
  * @group Whiteboard Editor
@@ -78,6 +93,8 @@ export interface EditorOptions {
     initialTool?: ToolName;
     /** Makes an empty path; `new Path2D()` by default (for hosts without Path2D) */
     createPath?: () => Path2D;
+    /** The eraser's diameter in screen pixels; {@link DEFAULT_ERASER_WIDTH} by default */
+    eraserWidth?: number;
 }
 
 /**
@@ -96,6 +113,8 @@ export interface EditorState {
     canRedo: boolean;
     empty: boolean;
     editingText: boolean;
+    /** The eraser's diameter in screen pixels */
+    eraserWidth: number;
 }
 
 function pointNearBox(p: Point, box: Box, reach: number): boolean {
@@ -111,6 +130,9 @@ function pointNearBox(p: Point, box: Box, reach: number): boolean {
 // view, so sketchy wobble at the edge isn't cut off
 const CULL_MARGIN_PX = 16;
 
+// What the deprecated `Editor.erasing` reports: the eraser marks nothing
+const NOTHING_ERASING: ReadonlySet<string> = new Set();
+
 function sameState(a: EditorState, b: EditorState): boolean {
     return (
         a.tool === b.tool &&
@@ -118,6 +140,7 @@ function sameState(a: EditorState, b: EditorState): boolean {
         a.canRedo === b.canRedo &&
         a.empty === b.empty &&
         a.editingText === b.editingText &&
+        a.eraserWidth === b.eraserWidth &&
         a.selection.length === b.selection.length &&
         a.selection.every((id, i) => id === b.selection[i]) &&
         JSON.stringify(a.style) === JSON.stringify(b.style) &&
@@ -162,11 +185,12 @@ export class Editor {
     private readonly _selection = new Selection();
     private readonly _overlay: ToolOverlay = {
         marquee: null,
-        erasing: new Set(),
+        eraser: null,
     };
     private readonly _services: ToolServices;
     private readonly _env: TextEnv;
     private _style: ShapeStyle = { ...DEFAULT_STYLE };
+    private _eraserWidth = DEFAULT_ERASER_WIDTH;
     private _theme: WhiteboardTheme;
     private _editingId: string | null = null;
     private _textInput: TextInput | undefined;
@@ -191,6 +215,9 @@ export class Editor {
         this.document = options.document ?? new WhiteboardDocument();
         this.history = new History(this.document);
         this._theme = { ...DEFAULT_THEME, ...options.theme };
+        if (options.eraserWidth !== undefined) {
+            this._eraserWidth = clampEraserWidth(options.eraserWidth);
+        }
         this._painter = new ShapePainter({ createPath: options.createPath });
         const overlayParent =
             options.overlayParent ?? options.canvas?.parentElement;
@@ -258,9 +285,12 @@ export class Editor {
         return this._machine.currentState as ToolName;
     }
 
-    /** Shapes the eraser has marked; they are drawn faded until it lets go */
+    /**
+     * @deprecated The eraser cuts pen strokes live and marks nothing; always
+     * empty.
+     */
     get erasing(): ReadonlySet<string> {
-        return this._overlay.erasing;
+        return NOTHING_ERASING;
     }
 
     /** Switches tools, abandoning any gesture under way */
@@ -312,9 +342,19 @@ export class Editor {
         for (const shape of this.document.all()) {
             if (!boxesOverlap(this.bounds(shape), view)) continue;
             this._painter.paint(ctx, shape, this._theme, this._env, {
-                faded: this._overlay.erasing.has(shape.id),
                 hideText: shape.id === this._editingId,
             });
+        }
+        if (this.tool === 'eraser' && this._overlay.eraser) {
+            drawEraserCursor(
+                ctx,
+                {
+                    center: this.toWorld(this._overlay.eraser),
+                    radius: this._eraserWidth / 2 / zoom,
+                    zoom,
+                },
+                this._theme
+            );
         }
         drawSelectionOverlay(
             ctx,
@@ -355,6 +395,16 @@ export class Editor {
                 }))
             );
         }
+        this.emit();
+    }
+
+    /**
+     * Sets the eraser's diameter in screen pixels (at least 1; non-finite
+     * widths are ignored)
+     */
+    setEraserWidth(width: number): void {
+        if (!Number.isFinite(width)) return;
+        this._eraserWidth = Math.max(1, width);
         this.emit();
     }
 
@@ -475,6 +525,7 @@ export class Editor {
             canRedo: this.history.canRedo,
             empty: this.document.size === 0,
             editingText: this._editingId !== null,
+            eraserWidth: this._eraserWidth,
         };
     }
 
@@ -564,7 +615,7 @@ export class Editor {
 
     private switchTool(tool: ToolName): void {
         this._overlay.marquee = null;
-        this._overlay.erasing.clear();
+        this._overlay.eraser = null;
         // Selections belong to the select tool; drawing starts fresh
         if (tool !== 'select') this._selection.clear();
         this._machineContext.requestedTool = tool;
@@ -609,6 +660,7 @@ export class Editor {
             background: this._background,
             selection: this._selection,
             style: () => this._style,
+            eraserWidth: () => this._eraserWidth,
             setCursor: cursor => {
                 this._toolCursor = cursor;
                 this.applyCursor();
@@ -790,6 +842,7 @@ export class Editor {
         };
         const move = (e: PointerEvent) => this.input.move(sample(e));
         const up = (e: PointerEvent) => this.input.up(sample(e));
+        const leave = (e: PointerEvent) => this.input.leave(sample(e));
         const cancel = () => this.input.cancel();
         const lost = (e: PointerEvent) => this.input.lostCapture(e.pointerId);
         // The board only records touches while two fingers are down. Keep its
@@ -809,6 +862,7 @@ export class Editor {
         canvas.addEventListener('pointerdown', down);
         canvas.addEventListener('pointermove', move);
         canvas.addEventListener('pointerup', up);
+        canvas.addEventListener('pointerleave', leave);
         canvas.addEventListener('pointercancel', cancel);
         canvas.addEventListener('lostpointercapture', lost);
         canvas.addEventListener('touchmove', touchMove, { passive: true });
@@ -828,6 +882,7 @@ export class Editor {
             canvas.removeEventListener('pointerdown', down);
             canvas.removeEventListener('pointermove', move);
             canvas.removeEventListener('pointerup', up);
+            canvas.removeEventListener('pointerleave', leave);
             canvas.removeEventListener('pointercancel', cancel);
             canvas.removeEventListener('lostpointercapture', lost);
             canvas.removeEventListener('touchmove', touchMove);

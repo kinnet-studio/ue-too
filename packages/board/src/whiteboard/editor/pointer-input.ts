@@ -25,6 +25,7 @@ export interface PointerInputDeps {
             | 'pointerMove'
             | 'pointerUp'
             | 'doubleClick'
+            | 'pointerLeave'
             | 'cancel',
         payload: ToolPointer | {}
     ): void;
@@ -52,7 +53,10 @@ interface Press {
  * cancels it, and everything is ignored until every pointer is up: two
  * fingers belong to the board's pinch and pan. A press becomes a drag past
  * 5 screen pixels; two clicks close in time and space also report
- * a `doubleClick`. A mouse hovering reports moves with `pressed: false`.
+ * a `doubleClick`. A mouse or pen hovering reports moves with
+ * `pressed: false` (touch never hovers). When a hovering pointer leaves the
+ * canvas, `leave` dispatches `pointerLeave` so tools hide their hover
+ * feedback.
  *
  * @group Whiteboard Editor
  */
@@ -135,11 +139,14 @@ export class PointerInput {
             );
             return;
         }
-        if (this._down.size > 0 || s.pointerType !== 'mouse') return;
+        if (this._down.size > 0 || s.pointerType === 'touch') return;
         const owned = this._deps.ownsPointer(s.client);
         if (owned !== this._overOwned) {
             this._overOwned = owned;
             this._deps.setCursor(owned ? 'pointer' : null);
+            // Over an app's control the hover is not the whiteboard's: tools
+            // hide their hover feedback as if the pointer left the canvas
+            if (owned) this._deps.dispatch('pointerLeave', {});
         }
         if (!owned) {
             this._deps.dispatch(
@@ -147,6 +154,13 @@ export class PointerInput {
                 this.pointer(s, false, false, { x: 0, y: 0 })
             );
         }
+    }
+
+    /** The pointer left the canvas: tools hide their hover feedback (ignored mid-press) */
+    leave(s: PointerSample): void {
+        if (this._press || this._middle || this._down.size > 0) return;
+        if (s.pointerType === 'touch') return;
+        this._deps.dispatch('pointerLeave', {});
     }
 
     up(s: PointerSample): void {

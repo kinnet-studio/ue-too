@@ -156,3 +156,41 @@ describe('Linear Interpolation between Points', () => {
         expect(res).toEqual(expect.objectContaining({ x: 30, y: 70 }));
     });
 });
+
+describe('segmentCircleIntersections', () => {
+    const c = { x: 0, y: 0 };
+    const s = (ax: number, ay: number, bx: number, by: number, r = 5) =>
+        Point2Point.segmentCircleIntersections(
+            { x: ax, y: ay },
+            { x: bx, y: by },
+            c,
+            r
+        );
+
+    test('a segment through the circle crosses twice, in order', () => {
+        const hits = s(-10, 0, 10, 0);
+        expect(hits.map(h => h.offset)).toEqual([0.25, 0.75]);
+        expect(hits[0]!.intersection).toEqual(
+            expect.objectContaining({ x: -5, y: 0 })
+        );
+        expect(hits[1]!.intersection).toEqual(
+            expect.objectContaining({ x: 5, y: 0 })
+        );
+    });
+    test('starting inside crosses once', () => {
+        expect(s(0, 0, 10, 0).map(h => h.offset)).toEqual([0.5]);
+    });
+    test('fully inside or fully outside crosses nowhere', () => {
+        expect(s(-1, 0, 1, 0)).toEqual([]);
+        expect(s(-10, 10, 10, 10)).toEqual([]);
+    });
+    test('a tangent touches once', () => {
+        const hits = s(-10, 5, 10, 5);
+        expect(hits).toHaveLength(1);
+        expect(hits[0]!.offset).toBeCloseTo(0.5);
+    });
+    test('a zero-length segment or a non-positive radius crosses nowhere', () => {
+        expect(s(5, 0, 5, 0)).toEqual([]);
+        expect(s(-10, 0, 10, 0, 0)).toEqual([]);
+    });
+});

@@ -42,8 +42,11 @@ export interface EditorBackground {
 export interface ToolOverlay {
     /** The rubber band being dragged */
     marquee: Box | null;
-    /** Shapes the eraser has marked */
-    erasing: Set<string>;
+    /**
+     * Where the eraser's cursor circle is, in client (screen) pixels so it
+     * stays under the pointer when the camera pans; null when hidden
+     */
+    eraser: Point | null;
 }
 
 /**
@@ -68,6 +71,8 @@ export interface ToolServices {
     selection: Selection;
     /** The style the next shape gets */
     style(): ShapeStyle;
+    /** The eraser's diameter in screen pixels */
+    eraserWidth(): number;
     setCursor(cursor: string): void;
     /** Switches tools once the current event is handled, optionally selecting shapes */
     requestTool(tool: ToolName, select?: string[]): void;

@@ -1,3 +1,5 @@
+import type { Point } from '@ue-too/math';
+
 import type { Box } from '../geometry/box';
 import type { WhiteboardTheme } from './theme';
 
@@ -51,6 +53,28 @@ const OUTLINE_GAP = 4;
 const HANDLE_SIZE = 8;
 const MARQUEE_WIDTH = 1;
 const MARQUEE_ALPHA = 0.1;
+
+/**
+ * Draws the eraser's circle under the pointer, a constant size on screen
+ * whatever the zoom.
+ *
+ * @param cursor - The circle's centre and radius in world units, and the camera zoom
+ *
+ * @group Whiteboard Rendering
+ */
+export function drawEraserCursor(
+    ctx: CanvasRenderingContext2D,
+    cursor: { center: Point; radius: number; zoom: number },
+    theme: WhiteboardTheme
+): void {
+    ctx.save();
+    ctx.strokeStyle = theme.selection;
+    ctx.lineWidth = OUTLINE_WIDTH / cursor.zoom;
+    ctx.beginPath();
+    ctx.arc(cursor.center.x, cursor.center.y, cursor.radius, 0, 2 * Math.PI);
+    ctx.stroke();
+    ctx.restore();
+}
 
 /**
  * Draws the selection outline, its handles and the marquee, all a constant

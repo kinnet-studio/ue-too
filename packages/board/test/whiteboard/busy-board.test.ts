@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { WhiteboardDocument } from '../../src/whiteboard/document/document';
+import type { Shape } from '../../src/whiteboard/document/types';
 import { busyBoard } from './busy-board';
 import { makeEditor, mouse, wait } from './helpers';
 
@@ -20,16 +21,27 @@ describe('a busy board stays responsive', () => {
             document: new WhiteboardDocument(busyBoard()),
             initialTool: 'eraser',
         });
+        // Counts only the timed moves' edits, so the budget can't quietly go
+        // back to timing a sweep that cuts nothing
+        let timing = false;
+        let cuts = 0;
+        editor.document.subscribe(() => {
+            if (timing) cuts++;
+        });
         const times: number[] = [];
         for (let run = 0; run < 20; run++) {
-            const y = 30 + (run % 10) * 120;
+            // Along the baseline of a pen row (rows 8 to 17)
+            const y = 960 + (run % 10) * 120;
             editor.input.down(mouse(0, y));
             editor.input.move(mouse(10, y));
+            timing = true;
             const started = performance.now();
             editor.input.move(mouse(110, y));
             times.push(performance.now() - started);
+            timing = false;
             editor.input.cancel();
         }
+        expect(cuts).toBeGreaterThan(0);
         expect(median(times)).toBeLessThan(ERASE_MOVE_BUDGET_MS);
     });
 
@@ -49,13 +61,36 @@ describe('a busy board stays responsive', () => {
     });
 
     it('the broad phase still finds what a stroke touches', () => {
+        const shapes = busyBoard();
         const { editor } = makeEditor({
-            document: new WhiteboardDocument(busyBoard()),
+            document: new WhiteboardDocument(shapes),
             initialTool: 'eraser',
         });
-        editor.input.down(mouse(-5, 35));
-        editor.input.move(mouse(10, 35));
-        editor.input.move(mouse(250, 35));
-        expect([...editor.erasing].sort()).toEqual(['s0', 's1', 's2']);
+        // Every piece keeps its stroke's position, which is unique on the grid
+        const originalOf = (shape: Shape) =>
+            shapes.find(s => s.x === shape.x && s.y === shape.y)!.id;
+        const touched = new Set<string>();
+        editor.document.subscribe(change => {
+            for (const [before] of change.updated) {
+                touched.add(originalOf(before));
+            }
+            for (const shape of [...change.removed, ...change.added]) {
+                touched.add(originalOf(shape));
+            }
+        });
+        // Along the middle of row 8, the first pen row (s200 to s224)
+        editor.input.down(mouse(-5, 960));
+        editor.input.move(mouse(10, 960));
+        editor.input.move(mouse(250, 960));
+        editor.input.up(mouse(250, 960));
+        const row8 = new Set(
+            Array.from({ length: 25 }, (_, i) => `s${200 + i}`)
+        );
+        expect(touched).toContain('s200');
+        expect(touched).toContain('s201');
+        for (const id of touched) {
+            expect(row8.has(id)).toBe(true);
+            expect(shapes.find(s => s.id === id)!.type).toBe('pen');
+        }
     });
 });

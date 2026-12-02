@@ -320,7 +320,7 @@ testable without a DOM by sending those events directly.
 | Pen | drag draws | |
 | Text | click places a text box and starts editing | Empty text is removed when editing ends |
 | Note | click places a 200 × 200 note and starts editing | |
-| Eraser | drag over shapes marks them (drawn faded); release deletes them all, as one undo step; a tap erases the topmost hit | |
+| Eraser | drag cuts pen strokes along a band of the eraser's width, live, as one undo step; a tap erases a disk; other shapes are untouched | Replaced the whole-shape eraser; see `2026-12-02-partial-eraser-design.md` |
 
 - After creating a rectangle, ellipse, arrow, line, text or note, the tool
   returns to Select with the new shape selected (as in Excalidraw and tldraw).

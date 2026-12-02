@@ -667,6 +667,73 @@ export class PointCal {
 }
 
 /**
+ * Finds where a line segment crosses a circle.
+ *
+ * @param start - Start point of the segment
+ * @param end - End point of the segment
+ * @param center - Center of the circle
+ * @param radius - Radius of the circle
+ * @returns Crossings sorted by ascending `offset`, where `offset` is the
+ * position along the segment in [0, 1] (0 at `start`, 1 at `end`)
+ *
+ * @remarks
+ * A segment passing through the circle yields two entries, one that starts or
+ * ends inside yields one. A tangent segment yields a single entry only when the
+ * discriminant is exactly zero; a near-tangent segment may yield none or two
+ * nearly equal entries.
+ * A zero-length segment or a `radius` that is not positive yields an empty array.
+ *
+ * @example
+ * ```typescript
+ * const hits = segmentCircleIntersections(
+ *     { x: -10, y: 0 },
+ *     { x: 10, y: 0 },
+ *     { x: 0, y: 0 },
+ *     5
+ * );
+ * // [{ intersection: { x: -5, y: 0 }, offset: 0.25 },
+ * //  { intersection: { x: 5, y: 0 }, offset: 0.75 }]
+ * ```
+ *
+ * @category Geometric Calculations
+ */
+export function segmentCircleIntersections(
+    start: Point,
+    end: Point,
+    center: Point,
+    radius: number
+): { intersection: Point; offset: number }[] {
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const fx = start.x - center.x;
+    const fy = start.y - center.y;
+    // |f + t d|^2 = r^2  =>  a t^2 + b t + c = 0
+    const a = dx * dx + dy * dy;
+    if (a === 0 || radius <= 0) {
+        return [];
+    }
+    const b = 2 * (fx * dx + fy * dy);
+    const c = fx * fx + fy * fy - radius * radius;
+    const discriminant = b * b - 4 * a * c;
+    if (discriminant < 0) {
+        return [];
+    }
+    const roots =
+        discriminant === 0
+            ? [-b / (2 * a)]
+            : [
+                  (-b - Math.sqrt(discriminant)) / (2 * a),
+                  (-b + Math.sqrt(discriminant)) / (2 * a),
+              ];
+    return roots
+        .filter(t => t >= 0 && t <= 1)
+        .map(t => ({
+            intersection: PointCal.linearInterpolation(start, end, t),
+            offset: t,
+        }));
+}
+
+/**
  * Normalizes an angle to the range [0, 2π).
  *
  * @param angle - Angle in radians (can be any value)

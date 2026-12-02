@@ -235,6 +235,7 @@ requestAnimationFrame(frame);
 ```
 
 - **Tools**: hand, select, rectangle, ellipse, arrow, line, pen, text, sticky note and eraser, with keyboard shortcuts (H V R O A L P T N E, Delete, Escape, Ctrl/Cmd + Z). Each tool is a `@ue-too/being` state machine. The board's own gestures keep working: scroll to zoom, Space + drag or middle-drag to pan, two fingers to pinch and pan.
+- **The eraser** cuts pen strokes like a real eraser: dragging sweeps a band of adjustable width (the `eraserWidth` option and `setEraserWidth`, in screen pixels), and every pen stroke it passes over is cut where it crosses the band's edge, live while you drag; the whole drag is one undo step. Other shapes are never erased: delete them with Select + Delete.
 - **The document** is a set of plain JSON records with a stream of changes (`subscribe`), batched with `transact`, so saving, and later syncing between people, listen in one place. `applyRemote` applies another client's changes, which undo never takes back.
 - **Things under the drawing**: the `background` option lets clicks with the hand and select tools reach things your app draws beneath the shapes, and `ownsPointer` keeps presses on your own screen-space controls away from the tools.
 - **Fonts and colours**: shapes store colour names (`ink`, `red`, `blue`, `green`, `orange`); `setTheme` maps them to CSS colours, for a dark theme say. Text and notes use the `fonts.hand` family (Caveat by default); load it in your app, for example from `@fontsource/caveat`.

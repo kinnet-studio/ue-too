@@ -44,12 +44,14 @@ const PUBLIC = [
     'DEFAULT_THEME',
     'ShapePainter',
     'drawSelectionOverlay',
+    'drawEraserCursor',
     // editor
     'TOOL_NAMES',
     'PointerInput',
     'DomTextInput',
     'shortcutFor',
     'Editor',
+    'DEFAULT_ERASER_WIDTH',
 ];
 
 describe('@ue-too/board/whiteboard', () => {

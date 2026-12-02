@@ -59,7 +59,7 @@ export interface ToolPointer {
      * becomes a drag, and the first drag move measures from the press
      */
     delta: Point;
-    /** Whether a press is under way (false for a mouse hovering) */
+    /** Whether a press is under way (false for a mouse or pen hovering) */
     pressed: boolean;
     /** Whether the press has moved past 5 screen pixels */
     dragging: boolean;
@@ -80,6 +80,8 @@ export type ToolEvents = {
     pointerMove: ToolPointer;
     pointerUp: ToolPointer;
     doubleClick: ToolPointer;
+    /** The pointer left the canvas with nothing pressed */
+    pointerLeave: {};
     /** The gesture under way is abandoned: revert it */
     cancel: {};
     /** Switch to the tool the editor asked for (the editor machine only) */
