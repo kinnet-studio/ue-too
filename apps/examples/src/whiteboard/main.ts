@@ -16,7 +16,7 @@ import { followInputMode } from '../input-mode';
 import { loadBoard, saveBoard } from './storage';
 
 // 24 × 24 stroke icons
-const ICONS: Record<ToolName | 'undo' | 'redo' | 'clear', string> = {
+const ICONS: Record<ToolName | 'undo' | 'redo' | 'clear' | 'delete', string> = {
     hand: '<path d="M7 11V6a1.5 1.5 0 0 1 3 0v4M10 10V4.5a1.5 1.5 0 0 1 3 0V10M13 10V5.5a1.5 1.5 0 0 1 3 0V11M16 11V8.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-1a6 6 0 0 1-4.5-2L4 15.5a1.5 1.5 0 0 1 2.2-2L7 14.5V11"/>',
     select: '<path d="M4 4l16.5 6.6-6.9 1.9-1.9 6.9z"/>',
     rect: '<rect x="3.5" y="5" width="17" height="14" rx="2"/>',
@@ -29,6 +29,7 @@ const ICONS: Record<ToolName | 'undo' | 'redo' | 'clear', string> = {
     eraser: '<path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l9.6-9.6a2.4 2.4 0 0 1 3.4 0l5.6 5.6a2.4 2.4 0 0 1 0 3.4L13 21M22 21H7M5 11l9 9"/>',
     undo: '<path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
     redo: '<path d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+    delete: '<path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><path d="m18 9-6 6M12 9l6 6"/>',
     clear: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
 };
 const SHORTCUTS: Record<ToolName, string> = {
@@ -44,6 +45,9 @@ const SHORTCUTS: Record<ToolName, string> = {
     eraser: 'E',
 };
 const SIZES: ShapeSize[] = ['s', 'm', 'l'];
+// Screen-px eraser diameters, drawn as dots of these diameters (px)
+const ERASER_WIDTHS = [8, 16, 32];
+const ERASER_DOTS = [4, 7, 10];
 const FILLS: ShapeFill[] = ['none', 'hachure', 'solid'];
 const DRAWING_TOOLS = new Set<ToolName>([
     'rect',
@@ -163,7 +167,9 @@ const colorButtons = COLOR_NAMES.map(color =>
         () => editor.setStyle({ color })
     )
 );
-separator(panel);
+const colorSeparator = document.createElement('span');
+colorSeparator.className = 'sep';
+panel.append(colorSeparator);
 const sizeButtons = SIZES.map((size, i) =>
     button(
         panel,
@@ -183,6 +189,20 @@ const fillButtons = FILLS.map(fill =>
         () => editor.setStyle({ fill })
     )
 );
+const eraserButtons = ERASER_WIDTHS.map((width, i) =>
+    button(
+        panel,
+        `<span class="size" style="width:${ERASER_DOTS[i]}px;height:${ERASER_DOTS[i]}px;border-radius:50%"></span>`,
+        `whiteboard.eraser.${width}`,
+        () => editor.setEraserWidth(width)
+    )
+);
+const deleteSeparator = document.createElement('span');
+deleteSeparator.className = 'sep';
+panel.append(deleteSeparator);
+const deleteButton = button(panel, svg(ICONS.delete), 'whiteboard.delete', () =>
+    editor.deleteSelection()
+);
 
 function render(state: EditorState): void {
     for (const [tool, b] of toolButtons)
@@ -190,8 +210,25 @@ function render(state: EditorState): void {
     undo.disabled = !state.canUndo;
     redo.disabled = !state.canRedo;
     clear.disabled = state.empty;
-    const editing = state.selection.length > 0 || DRAWING_TOOLS.has(state.tool);
-    panel.hidden = !editing;
+    const erasing = state.tool === 'eraser';
+    const selected = state.selection.length > 0;
+    const editing = selected || DRAWING_TOOLS.has(state.tool);
+    panel.hidden = !(editing || erasing);
+    // Erasing swaps the style options for the eraser's size
+    const panelKey = erasing ? 'whiteboard.eraserSize' : 'whiteboard.style';
+    panel.dataset.i18nAriaLabel = panelKey;
+    panel.setAttribute('aria-label', label(panelKey));
+    for (const b of [...colorButtons, ...sizeButtons]) b.hidden = erasing;
+    colorSeparator.hidden = erasing;
+    ERASER_WIDTHS.forEach((width, i) => {
+        eraserButtons[i]!.hidden = !erasing;
+        eraserButtons[i]!.setAttribute(
+            'aria-pressed',
+            String(state.eraserWidth === width)
+        );
+    });
+    deleteSeparator.hidden = erasing || !selected;
+    deleteButton.hidden = erasing || !selected;
     // With shapes selected, show what they share; otherwise the next shape's style
     const shared = state.selectionStyle ?? state.style;
     COLOR_NAMES.forEach((color, i) =>
@@ -206,7 +243,7 @@ function render(state: EditorState): void {
             String(shared.size === size)
         )
     );
-    const fillable = FILLED_TOOLS.has(state.tool) || state.selection.length > 0;
+    const fillable = !erasing && (FILLED_TOOLS.has(state.tool) || selected);
     fillSeparator.hidden = !fillable;
     FILLS.forEach((fill, i) => {
         fillButtons[i]!.hidden = !fillable;
