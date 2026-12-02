@@ -156,6 +156,24 @@ describe('cutPolyline', () => {
         ).toBeNull();
     });
 
+    it('a diagonal tangent touch of an end disk is no cut', () => {
+        // Touches the r = 5 disk at (0, 0) only at (3, -4)
+        const capsule: Capsule = {
+            from: { x: 0, y: 0 },
+            to: { x: 0, y: 100 },
+            radius: 5,
+        };
+        expect(
+            cut(
+                [
+                    [-5, -10],
+                    [11, 2],
+                ],
+                capsule
+            )
+        ).toBeNull();
+    });
+
     it('a near-tangent graze is no cut', () => {
         // Dips 1e-14 into the end disk: a sliver under 1e-6 long is no cut
         expect(
@@ -172,6 +190,24 @@ describe('cutPolyline', () => {
                 [0, 50],
                 [92, 50],
             ])
+        ).toBeNull();
+    });
+
+    it('a diagonal endpoint exactly on the arc is no cut', () => {
+        // 3^2 + 4^2 = 5^2: the stroke ends on the end disk's edge
+        const capsule: Capsule = {
+            from: { x: 0, y: 0 },
+            to: { x: 0, y: 100 },
+            radius: 5,
+        };
+        expect(
+            cut(
+                [
+                    [10, -20],
+                    [3, -4],
+                ],
+                capsule
+            )
         ).toBeNull();
     });
 
