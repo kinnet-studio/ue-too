@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { WhiteboardDocument } from '../../src/whiteboard/document/document';
-import type { Shape } from '../../src/whiteboard/document/types';
+import type { PenShape, Shape } from '../../src/whiteboard/document/types';
 import { busyBoard } from './busy-board';
 import { makeEditor, mouse, wait } from './helpers';
 
@@ -9,6 +9,7 @@ import { makeEditor, mouse, wait } from './helpers';
 // (a 60 FPS frame has 16.7 ms for everything)
 const ERASE_MOVE_BUDGET_MS = 6;
 const HOVER_BUDGET_MS = 0.7;
+const PEN_MOVE_BUDGET_MS = 1;
 
 function median(values: number[]): number {
     const sorted = [...values].sort((a, b) => a - b);
@@ -58,6 +59,32 @@ describe('a busy board stays responsive', () => {
             times.push(performance.now() - started);
         }
         expect(median(times)).toBeLessThan(HOVER_BUDGET_MS);
+    });
+
+    it('a long stroke stays cheap per move', () => {
+        const { editor } = makeEditor({
+            document: new WhiteboardDocument(busyBoard()),
+            initialTool: 'pen',
+        });
+        // A wavy line of 2000 samples, 6 px apart, bending enough that
+        // smoothing fills in points between them
+        const SAMPLES = 2000;
+        const at = (i: number) => mouse(i * 6, 600 + 60 * Math.sin(i * 0.3));
+        editor.input.down(at(0));
+        const times: number[] = [];
+        for (let i = 1; i < SAMPLES; i++) {
+            const sample = at(i);
+            const started = performance.now();
+            editor.input.move(sample);
+            if (i >= SAMPLES - 100) times.push(performance.now() - started);
+        }
+        // The timed moves smoothed: the stroke has points between samples
+        const all = editor.document.all();
+        const stroke = all[all.length - 1] as PenShape;
+        expect(stroke.type).toBe('pen');
+        expect(stroke.points.length).toBeGreaterThan(SAMPLES);
+        expect(median(times)).toBeLessThan(PEN_MOVE_BUDGET_MS);
+        editor.input.up(at(SAMPLES - 1));
     });
 
     it('the broad phase still finds what a stroke touches', () => {

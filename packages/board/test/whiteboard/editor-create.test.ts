@@ -7,6 +7,11 @@ import type {
     PenShape,
 } from '../../src/whiteboard/document/types';
 import type { Editor } from '../../src/whiteboard/editor/editor';
+import type { PointPair } from '../../src/whiteboard/geometry/simplify';
+import {
+    type SmoothOptions,
+    smoothStroke,
+} from '../../src/whiteboard/geometry/smooth';
 import { type PathOp, sketchShape } from '../../src/whiteboard/render/sketch';
 import {
     click,
@@ -117,6 +122,31 @@ function scribble(): Pt[] {
         points.push({ x: 220 + 30 * Math.sin(t), y: 130 + 30 * Math.cos(t) });
     }
     return points;
+}
+
+// A fast hand's circle: 12 samples, 30° apart, on a circle of radius 50
+// around (200, 200), open at the end
+function quickCircle(): Pt[] {
+    return Array.from({ length: 12 }, (_, i) => ({
+        x: 200 + 50 * Math.cos((i * Math.PI) / 6),
+        y: 200 + 50 * Math.sin((i * Math.PI) / 6),
+    }));
+}
+
+// A pen stroke's points in world space
+function worldPoints(stroke: PenShape): Pt[] {
+    return stroke.points.map(([x, y]) => ({
+        x: stroke.x + x,
+        y: stroke.y + y,
+    }));
+}
+
+// How far each polyline's vertices stray from the other polyline, at worst
+function apart(a: Pt[], b: Pt[]): number {
+    return Math.max(
+        ...a.map(p => distanceToPolyline(p, b)),
+        ...b.map(p => distanceToPolyline(p, a))
+    );
 }
 
 describe('creating shapes', () => {
@@ -236,6 +266,104 @@ describe('creating shapes', () => {
         const drawn = scribble();
         dragPath(editor, drawn);
         expect(strayFromDrawn(editor, board, drawn)).toBeLessThanOrEqual(0.55);
+    });
+
+    it('a quick curve is drawn round', () => {
+        const { editor } = makeEditor();
+        editor.setTool('pen');
+        dragPath(editor, quickCircle());
+        const points = worldPoints(only(editor) as PenShape);
+        const offCircle = (p: Pt) =>
+            Math.abs(Math.hypot(p.x - 200, p.y - 200) - 50);
+        let worst = 0;
+        for (let i = 0; i < points.length - 1; i++) {
+            const a = points[i]!;
+            const b = points[i + 1]!;
+            worst = Math.max(
+                worst,
+                offCircle(a),
+                offCircle(b),
+                offCircle({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+            );
+        }
+        // Straight chords between the samples stray 1.70
+        expect(worst).toBeLessThan(1.0);
+    });
+
+    it('a zigzag keeps its sharp corners', () => {
+        const { editor } = makeEditor();
+        editor.setTool('pen');
+        const zigzag: Pt[] = [
+            { x: 0, y: 0 },
+            { x: 40, y: 40 },
+            { x: 80, y: 0 },
+            { x: 120, y: 40 },
+        ];
+        dragPath(editor, zigzag);
+        const points = worldPoints(only(editor) as PenShape);
+        for (const vertex of zigzag) {
+            const nearest = Math.min(
+                ...points.map(p => Math.hypot(p.x - vertex.x, p.y - vertex.y))
+            );
+            expect(nearest).toBeLessThanOrEqual(0.5);
+        }
+        for (const p of points) {
+            expect(distanceToPolyline(p, zigzag)).toBeLessThanOrEqual(0.5);
+        }
+    });
+
+    it("the stroke doesn't change when the pen lifts", () => {
+        const { editor } = makeEditor();
+        editor.setTool('pen');
+        const [first, ...rest] = quickCircle();
+        editor.input.down(mouse(first!.x, first!.y));
+        for (const p of rest) editor.input.move(mouse(p.x, p.y));
+        const live = worldPoints(only(editor) as PenShape);
+        const last = rest[rest.length - 1]!;
+        editor.input.up(mouse(last.x, last.y));
+        const finished = worldPoints(only(editor) as PenShape);
+        expect(apart(live, finished)).toBeLessThanOrEqual(0.55);
+    });
+
+    it('the live stroke matches smoothStroke', () => {
+        const { editor } = makeEditor();
+        editor.setTool('pen');
+        const options: SmoothOptions = {
+            cornerAngle: Math.PI / 3,
+            minSegment: 4,
+            tolerance: 0.25,
+        };
+        const [first, ...rest] = quickCircle();
+        editor.input.down(mouse(first!.x, first!.y));
+        const origin = editor.toWorld(first!);
+        const samples: PointPair[] = [[0, 0]];
+        for (const p of rest) {
+            editor.input.move(mouse(p.x, p.y));
+            const world = editor.toWorld(p);
+            samples.push([world.x - origin.x, world.y - origin.y]);
+            expect((only(editor) as PenShape).points).toEqual(
+                smoothStroke(samples, options)
+            );
+        }
+    });
+
+    it('the eraser cuts a smoothed stroke where it is drawn', () => {
+        const { editor } = makeEditor();
+        editor.setTool('pen');
+        dragPath(editor, quickCircle());
+        const drawn = worldPoints(only(editor) as PenShape);
+        editor.setTool('eraser');
+        // Down through the top of the circle, at (200, 150)
+        drag(editor, { x: 200, y: 120 }, { x: 200, y: 180 });
+        const pieces = editor.document
+            .all()
+            .filter((shape): shape is PenShape => shape.type === 'pen');
+        expect(pieces).toHaveLength(2);
+        for (const piece of pieces) {
+            for (const p of worldPoints(piece)) {
+                expect(distanceToPolyline(p, drawn)).toBeLessThanOrEqual(0.01);
+            }
+        }
     });
 
     it('a pen tap leaves a dot', () => {
