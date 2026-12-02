@@ -1,7 +1,7 @@
 # Partial eraser for the whiteboard — design
 
 Date: 2026-12-02
-Status: awaiting approval
+Status: approved 2026-12-02
 Packages: `@ue-too/math`, `@ue-too/board` (`@ue-too/board/whiteboard`), `apps/examples`, and the home page of `ue-too-documentation`
 
 ## Intent
