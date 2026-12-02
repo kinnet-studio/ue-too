@@ -368,10 +368,22 @@ export class Editor {
         this.followText();
     }
 
-    /** Takes back your last change, abandoning any gesture under way first */
+    /**
+     * Takes back your last change. During a gesture that has changed the
+     * document (a stroke being drawn, shapes being erased or moved), it takes
+     * back just that gesture.
+     */
     undo(): void {
-        this.cancelGesture();
-        this.history.undo();
+        this.finishText();
+        // Abandoning the gesture reverts what it changed; that is the undo
+        let reverted = false;
+        const stop = this.document.subscribe(() => (reverted = true));
+        try {
+            this.cancelGesture();
+        } finally {
+            stop();
+        }
+        if (!reverted) this.history.undo();
     }
 
     /** Puts back the last change you undid */

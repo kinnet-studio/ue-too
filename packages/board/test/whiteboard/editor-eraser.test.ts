@@ -323,6 +323,28 @@ describe('the eraser', () => {
         expect(editor.document.all()).toEqual([stroke()]);
     });
 
+    it('undo mid-drag keeps the cuts of earlier drags', () => {
+        const other = pen('q', {
+            x: 0,
+            y: 150,
+            points: [
+                [0, 0],
+                [200, 0],
+            ],
+            index: 'a2',
+        });
+        const { editor } = eraserOn([stroke(), other]);
+        drag(editor, { x: 100, y: 0 }, { x: 100, y: 100 });
+        expect(editor.document.size).toBe(3);
+        editor.input.down(mouse(100, 120));
+        editor.input.move(mouse(100, 180));
+        expect(editor.document.size).toBe(4);
+        editor.undo();
+        expect(editor.document.size).toBe(3);
+        expect(editor.document.get('q')).toEqual(other);
+        expect(pens(editor).filter(shape => shape.y === 50)).toHaveLength(2);
+    });
+
     it('erasing is always empty (deprecated)', () => {
         const { editor } = eraserOn([stroke()]);
         editor.input.down(mouse(100, 0));
