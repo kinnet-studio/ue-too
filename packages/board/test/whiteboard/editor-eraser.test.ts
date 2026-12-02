@@ -1,91 +1,334 @@
 import { describe, expect, it } from 'vitest';
 
 import { WhiteboardDocument } from '../../src/whiteboard/document/document';
-import { click, drag, line, makeEditor, mouse, rect, wait } from './helpers';
+import type { PenShape, Shape } from '../../src/whiteboard/document/types';
+import type { Editor, EditorOptions } from '../../src/whiteboard/editor/editor';
+import type { PointPair } from '../../src/whiteboard/geometry/simplify';
+import {
+    arrow,
+    click,
+    drag,
+    dragPath,
+    ellipse,
+    line,
+    makeEditor,
+    mouse,
+    note,
+    pen,
+    rect,
+    text,
+    wait,
+} from './helpers';
 
-function eraserOn(shapes = threeLines()) {
+function eraserOn(shapes: Shape[], options: Partial<EditorOptions> = {}) {
     return makeEditor({
         initialTool: 'eraser',
         document: new WhiteboardDocument(shapes),
+        ...options,
     });
 }
 
-function threeLines() {
-    return [50, 100, 150].map((x, i) =>
-        line(`l${i}`, { x, y: 0, end: [0, 100], index: `a${i}` })
-    );
+const stroke = () =>
+    pen('p', {
+        x: 0,
+        y: 50,
+        points: [
+            [0, 0],
+            [200, 0],
+        ],
+        index: 'a1',
+    });
+
+/** The pen strokes, in stacking order */
+function pens(editor: Editor): PenShape[] {
+    return editor.document
+        .all()
+        .filter((shape): shape is PenShape => shape.type === 'pen');
+}
+
+function expectPoints(actual: PointPair[], expected: PointPair[]): void {
+    expect(actual.length).toBe(expected.length);
+    actual.forEach(([x, y], i) => {
+        expect(x).toBeCloseTo(expected[i]![0], 2);
+        expect(y).toBeCloseTo(expected[i]![1], 2);
+    });
 }
 
 describe('the eraser', () => {
-    it('a drag across shapes erases them all in one step', () => {
-        const { editor } = eraserOn();
-        drag(editor, { x: 0, y: 50 }, { x: 200, y: 50 });
-        expect(editor.document.size).toBe(0);
-        editor.undo();
-        expect(editor.document.size).toBe(3);
+    it('a drag across a stroke cuts it in two', () => {
+        const { editor } = eraserOn([stroke()]);
+        drag(editor, { x: 100, y: 0 }, { x: 100, y: 100 });
+        const [first, second] = pens(editor);
+        expect(pens(editor)).toHaveLength(2);
+        expect(first!.id).toBe('p');
+        expectPoints(first!.points, [
+            [0, 0],
+            [92, 0],
+        ]);
+        expectPoints(second!.points, [
+            [108, 0],
+            [200, 0],
+        ]);
         expect(editor.tool).toBe('eraser');
     });
 
-    it('marked shapes are faded until release', () => {
-        const { editor } = eraserOn();
-        editor.input.down(mouse(0, 50));
-        editor.input.move(mouse(60, 50));
-        editor.input.move(mouse(110, 50));
-        expect(editor.erasing.size).toBe(2);
-        expect(editor.document.size).toBe(3);
-        editor.input.up(mouse(110, 50));
-        expect(editor.erasing.size).toBe(0);
-        expect(editor.document.size).toBe(1);
+    it('cutting happens while dragging, before release', () => {
+        const { editor } = eraserOn([stroke()]);
+        editor.input.down(mouse(100, 0));
+        editor.input.move(mouse(100, 60));
+        expect(editor.document.size).toBe(2);
+        editor.input.up(mouse(100, 60));
+        expect(editor.document.size).toBe(2);
     });
 
-    it('a fast drag between samples still hits', () => {
-        const { editor } = eraserOn([
-            line('v', { x: 100, y: 0, end: [0, 100] }),
+    it('cutting through an end leaves one piece', () => {
+        const { editor } = eraserOn([stroke()]);
+        drag(editor, { x: 195, y: 0 }, { x: 195, y: 100 });
+        const [only] = pens(editor);
+        expect(pens(editor)).toHaveLength(1);
+        expect(only!.id).toBe('p');
+        expectPoints(only!.points, [
+            [0, 0],
+            [187, 0],
         ]);
-        editor.input.down(mouse(0, 50));
-        editor.input.move(mouse(200, 50));
-        editor.input.up(mouse(200, 50));
+    });
+
+    it('one drag can cut a stroke many times, as one undo step', () => {
+        const { editor } = eraserOn([stroke()]);
+        dragPath(editor, [
+            { x: 50, y: 0 },
+            { x: 50, y: 100 },
+            { x: 150, y: 100 },
+            { x: 150, y: 0 },
+        ]);
+        const pieces = pens(editor);
+        expect(pieces).toHaveLength(3);
+        expectPoints(pieces[0]!.points, [
+            [0, 0],
+            [42, 0],
+        ]);
+        expectPoints(pieces[1]!.points, [
+            [58, 0],
+            [142, 0],
+        ]);
+        expectPoints(pieces[2]!.points, [
+            [158, 0],
+            [200, 0],
+        ]);
+        editor.undo();
+        expect(editor.document.all()).toEqual([stroke()]);
+        editor.redo();
+        expect(pens(editor)).toHaveLength(3);
+    });
+
+    it('a tap erases a disk', () => {
+        const { editor } = eraserOn([stroke()]);
+        wait();
+        click(editor, { x: 100, y: 50 });
+        const [first, second] = pens(editor);
+        expect(pens(editor)).toHaveLength(2);
+        expectPoints(first!.points, [
+            [0, 0],
+            [92, 0],
+        ]);
+        expectPoints(second!.points, [
+            [108, 0],
+            [200, 0],
+        ]);
+    });
+
+    it('a stroke or dot fully inside is removed', () => {
+        const { editor } = eraserOn([
+            pen('s', {
+                x: 96,
+                y: 50,
+                points: [
+                    [0, 0],
+                    [8, 0],
+                ],
+            }),
+            pen('d', { x: 100, y: 50, points: [[0, 0]] }),
+        ]);
+        wait();
+        click(editor, { x: 100, y: 50 });
         expect(editor.document.size).toBe(0);
     });
 
-    it('a tap erases the topmost shape only', () => {
-        const solid = { color: 'ink', size: 'm', fill: 'solid' } as const;
-        const { editor } = eraserOn([
-            rect('below', { index: 'a', style: solid }),
-            rect('above', { index: 'b', style: solid }),
-        ]);
-        wait();
-        click(editor, { x: 50, y: 30 });
-        expect(editor.document.all().map(s => s.id)).toEqual(['below']);
+    it('other shapes are never touched', () => {
+        const others = [
+            rect('r', { x: 50, y: 10, index: 'a0' }),
+            ellipse('e', { x: 50, y: 20, index: 'a1' }),
+            line('l', { x: 50, y: 40, end: [100, 0], index: 'a2' }),
+            arrow('a', { x: 50, y: 60, end: [100, 0], index: 'a3' }),
+            note('n', { x: 0, y: 0, index: 'a4' }),
+            text('t', { x: 95, y: 45, index: 'a5' }),
+        ];
+        const { editor } = eraserOn(others);
+        drag(editor, { x: 100, y: 0 }, { x: 100, y: 100 });
+        expect(editor.document.all()).toEqual(others);
+        expect(editor.history.canUndo).toBe(false);
     });
 
-    it('a jittery tap still erases the topmost shape only', () => {
-        const solid = { color: 'ink', size: 'm', fill: 'solid' } as const;
-        const { editor } = eraserOn([
-            rect('below', { index: 'a', style: solid }),
-            rect('above', { index: 'b', style: solid }),
-        ]);
-        editor.input.down(mouse(50, 30));
-        editor.input.move(mouse(51, 30));
-        editor.input.up(mouse(51, 30));
-        expect(editor.document.all().map(s => s.id)).toEqual(['below']);
+    it('ink under a note is still cut', () => {
+        const above = note('n', { x: 50, y: 0, w: 100, h: 100, index: 'a2' });
+        const { editor } = eraserOn([stroke(), above]);
+        drag(editor, { x: 100, y: 0 }, { x: 100, y: 100 });
+        expect(pens(editor)).toHaveLength(2);
+        expect(pens(editor)[0]!.id).toBe('p');
+        expect(editor.document.get('n')).toEqual(above);
     });
 
-    it('cancel erases nothing', () => {
-        const { editor } = eraserOn();
-        editor.input.down(mouse(0, 50));
-        editor.input.move(mouse(60, 50));
+    it("pieces keep style, seed and position, and stay in the stroke's stacking slot", () => {
+        const style = { color: 'red', size: 'l', fill: 'none' } as const;
+        const { editor } = eraserOn([
+            rect('below', { index: 'a0' }),
+            { ...stroke(), style, seed: 7 },
+            rect('above', { index: 'a2' }),
+        ]);
+        drag(editor, { x: 100, y: 0 }, { x: 100, y: 100 });
+        const ids = editor.document.all().map(shape => shape.id);
+        expect(ids).toHaveLength(4);
+        expect(ids[0]).toBe('below');
+        expect(ids[1]).toBe('p');
+        expect(ids[3]).toBe('above');
+        const piece = editor.document.get(ids[2]!);
+        expect(piece).toMatchObject({
+            type: 'pen',
+            x: 0,
+            y: 50,
+            rotation: 0,
+            seed: 7,
+            style,
+        });
+        expect(piece!.id).not.toBe('p');
+        expect(editor.document.get('p')).toMatchObject({
+            x: 0,
+            y: 50,
+            seed: 7,
+            style,
+            index: 'a1',
+        });
+    });
+
+    it('cancel reverts every cut', () => {
+        const { editor } = eraserOn([stroke()]);
+        editor.input.down(mouse(100, 0));
+        editor.input.move(mouse(100, 100));
+        expect(editor.document.size).toBe(2);
         editor.input.cancel();
-        expect(editor.document.size).toBe(3);
-        expect(editor.erasing.size).toBe(0);
+        expect(editor.document.all()).toEqual([stroke()]);
         expect(editor.history.canUndo).toBe(false);
     });
 
     it('missing everything changes nothing', () => {
-        const { editor } = eraserOn();
+        const { editor } = eraserOn([stroke()]);
         drag(editor, { x: 0, y: 300 }, { x: 200, y: 300 });
-        expect(editor.document.size).toBe(3);
+        expect(editor.document.all()).toEqual([stroke()]);
         expect(editor.history.canUndo).toBe(false);
+    });
+
+    it('a wider eraser cuts more', () => {
+        const { editor } = eraserOn([stroke()], { eraserWidth: 40 });
+        drag(editor, { x: 100, y: 0 }, { x: 100, y: 100 });
+        const [first, second] = pens(editor);
+        expect(pens(editor)).toHaveLength(2);
+        expectPoints(first!.points, [
+            [0, 0],
+            [80, 0],
+        ]);
+        expectPoints(second!.points, [
+            [120, 0],
+            [200, 0],
+        ]);
+    });
+
+    it('the width is in screen pixels', () => {
+        const { board, editor } = eraserOn([]);
+        board.camera.setZoomLevel(2);
+        const middle = editor.toWorld({ x: 100, y: 50 });
+        editor.document.put(
+            pen('p', {
+                x: middle.x - 50,
+                y: middle.y,
+                points: [
+                    [0, 0],
+                    [100, 0],
+                ],
+            })
+        );
+        drag(editor, { x: 100, y: 0 }, { x: 100, y: 100 });
+        const [first, second] = pens(editor);
+        expect(pens(editor)).toHaveLength(2);
+        // 16 screen px across at zoom 2 is 8 world units: 4 each side
+        const gap = second!.points[0]![0] - first!.points[1]![0];
+        expect(gap).toBeCloseTo(8, 2);
+        expect(first!.points[1]![0]).toBeCloseTo(46, 2);
+    });
+
+    it('scrubbing over a cut adds no pieces or points', () => {
+        const { editor } = eraserOn([stroke()]);
+        // A slanted band: its edges cross the stroke off the 0.01 grid
+        // (x 91.648 and 108.352), so the rounded cut ends (91.65, 108.35) sit
+        // a hair inside it and every pass re-cuts them
+        const top = { x: 85, y: 0 };
+        const bottom = { x: 115, y: 100 };
+        drag(editor, top, bottom);
+        const afterFirst = pens(editor).map(shape => shape.points);
+        expect(afterFirst).toHaveLength(2);
+        let changes = 0;
+        editor.document.subscribe(() => changes++);
+        dragPath(
+            editor,
+            Array.from({ length: 21 }, (_, i) => (i % 2 ? bottom : top))
+        );
+        const after = pens(editor);
+        expect(after).toHaveLength(2);
+        expect(after.map(shape => shape.points.length)).toEqual(
+            afterFirst.map(points => points.length)
+        );
+        expect(after.map(shape => shape.points)).toEqual(afterFirst);
+        // A re-cut that rounds back to the same points is no edit
+        expect(changes).toBe(0);
+    });
+
+    it('a stroke removed remotely mid-drag stays removed', () => {
+        const { editor } = eraserOn([stroke()]);
+        editor.input.down(mouse(100, 0));
+        editor.input.move(mouse(100, 100));
+        const cut = pens(editor);
+        expect(cut).toHaveLength(2);
+        editor.document.applyRemote({
+            added: [],
+            updated: [],
+            removed: cut,
+            source: 'remote',
+        });
+        expect(() => {
+            editor.input.move(mouse(60, 50));
+            editor.input.move(mouse(140, 50));
+            editor.input.up(mouse(140, 50));
+        }).not.toThrow();
+        const ids = new Set(cut.map(shape => shape.id));
+        expect(pens(editor).filter(shape => ids.has(shape.id))).toEqual([]);
+    });
+
+    it('undo mid-drag restores every stroke', () => {
+        const { editor } = eraserOn([stroke()]);
+        editor.input.down(mouse(100, 0));
+        editor.input.move(mouse(100, 100));
+        expect(editor.document.size).toBe(2);
+        editor.undo();
+        expect(editor.document.all()).toEqual([stroke()]);
+    });
+
+    it('erasing is always empty (deprecated)', () => {
+        const { editor } = eraserOn([stroke()]);
+        editor.input.down(mouse(100, 0));
+        editor.input.move(mouse(100, 100));
+        expect(editor.document.size).toBe(2);
+        expect(editor.erasing.size).toBe(0);
+        editor.input.up(mouse(100, 100));
+        expect(editor.erasing.size).toBe(0);
     });
 });
 

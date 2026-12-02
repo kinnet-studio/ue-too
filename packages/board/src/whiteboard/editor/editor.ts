@@ -126,6 +126,9 @@ function pointNearBox(p: Point, box: Box, reach: number): boolean {
 // view, so sketchy wobble at the edge isn't cut off
 const CULL_MARGIN_PX = 16;
 
+// What the deprecated `Editor.erasing` reports: the eraser marks nothing
+const NOTHING_ERASING: ReadonlySet<string> = new Set();
+
 function sameState(a: EditorState, b: EditorState): boolean {
     return (
         a.tool === b.tool &&
@@ -178,7 +181,6 @@ export class Editor {
     private readonly _selection = new Selection();
     private readonly _overlay: ToolOverlay = {
         marquee: null,
-        erasing: new Set(),
         eraser: null,
     };
     private readonly _services: ToolServices;
@@ -279,9 +281,12 @@ export class Editor {
         return this._machine.currentState as ToolName;
     }
 
-    /** Shapes the eraser has marked; they are drawn faded until it lets go */
+    /**
+     * @deprecated The eraser cuts pen strokes live and marks nothing; always
+     * empty.
+     */
     get erasing(): ReadonlySet<string> {
-        return this._overlay.erasing;
+        return NOTHING_ERASING;
     }
 
     /** Switches tools, abandoning any gesture under way */
@@ -333,7 +338,6 @@ export class Editor {
         for (const shape of this.document.all()) {
             if (!boxesOverlap(this.bounds(shape), view)) continue;
             this._painter.paint(ctx, shape, this._theme, this._env, {
-                faded: this._overlay.erasing.has(shape.id),
                 hideText: shape.id === this._editingId,
             });
         }
@@ -596,7 +600,6 @@ export class Editor {
 
     private switchTool(tool: ToolName): void {
         this._overlay.marquee = null;
-        this._overlay.erasing.clear();
         this._overlay.eraser = null;
         // Selections belong to the select tool; drawing starts fresh
         if (tool !== 'select') this._selection.clear();

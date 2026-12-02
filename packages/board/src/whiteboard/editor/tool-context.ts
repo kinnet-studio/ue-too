@@ -42,8 +42,6 @@ export interface EditorBackground {
 export interface ToolOverlay {
     /** The rubber band being dragged */
     marquee: Box | null;
-    /** Shapes the eraser has marked */
-    erasing: Set<string>;
     /** Where the eraser's cursor circle is, in world space; null when hidden */
     eraser: Point | null;
 }

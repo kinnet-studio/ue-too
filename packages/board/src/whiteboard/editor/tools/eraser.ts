@@ -1,13 +1,16 @@
 import type { Point } from '@ue-too/math';
 
-import { normalizeBox } from '../../geometry/box';
-import { hitShape } from '../../geometry/hit-test';
-import { HIT_TOLERANCE_PX } from '../events';
+import { indexBetween } from '../../document/fractional-index';
+import { createId } from '../../document/ids';
+import type { PenShape, Shape } from '../../document/types';
+import { type Capsule, capsuleBox, cutPolyline } from '../../geometry/erase';
+import { type PointPair, roundPoints } from '../../geometry/simplify';
 import {
     type ToolContext,
     type ToolMachine,
     createToolMachine,
 } from '../tool-context';
+import { cancelGesture } from './shared';
 
 /**
  * The eraser's states.
@@ -16,41 +19,80 @@ import {
  */
 export type EraserStates = 'IDLE' | 'ERASING';
 
-/** Marks every shape the path from `from` to `to` touches, sampled finely enough not to skip any */
-function markAlong(context: ToolContext, from: Point, to: Point): void {
-    const tolerance = HIT_TOLERANCE_PX / context.zoom();
-    const steps = Math.max(
-        1,
-        Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / tolerance)
+// Pieces shorter than this on screen are dropped: too small to see or grab
+const MIN_PIECE_PX = 0.5;
+
+function samePoints(a: PointPair[], b: PointPair[]): boolean {
+    return (
+        a.length === b.length &&
+        a.every(([x, y], i) => x === b[i]![0] && y === b[i]![1])
     );
-    // Broad phase: only shapes near the stroke's box are tested
-    const path = normalizeBox(from.x, from.y, to.x, to.y);
-    const candidates = context
-        .shapesNear({
-            x: path.x - tolerance,
-            y: path.y - tolerance,
-            w: path.w + tolerance * 2,
-            h: path.h + tolerance * 2,
-        })
-        .filter(shape => !context.overlay.erasing.has(shape.id));
-    for (let i = 1; i <= steps && candidates.length > 0; i++) {
-        const point = {
-            x: from.x + ((to.x - from.x) * i) / steps,
-            y: from.y + ((to.y - from.y) * i) / steps,
-        };
-        for (let k = candidates.length - 1; k >= 0; k--) {
-            if (hitShape(candidates[k]!, point, tolerance, context.env)) {
-                context.overlay.erasing.add(candidates[k]!.id);
-                candidates.splice(k, 1);
-            }
-        }
+}
+
+// The stacking key of the first shape above `shape` (null when it is on top);
+// a shape tied with it on index can't have anything slotted in between
+function indexAbove(all: readonly Shape[], shape: Shape): string | null {
+    for (let i = all.indexOf(shape) + 1; i < all.length; i++) {
+        if (all[i]!.index > shape.index) return all[i]!.index;
     }
+    return null;
 }
 
 /**
- * The eraser: drag across shapes to mark them (they fade), release to
- * delete them all as one undo step; a tap deletes the topmost shape. It
- * stays picked.
+ * Cuts every pen stroke the band from `from` to `to` (world space) passes
+ * over, as one document change. The first piece of a cut stroke keeps its id
+ * and index; the others get new ids, stacked just above it and below the next
+ * shape, so they sit where the stroke sat.
+ */
+function eraseAlong(context: ToolContext, from: Point, to: Point): void {
+    const zoom = context.zoom();
+    const radius = context.eraserWidth() / 2 / zoom;
+    const minLength = MIN_PIECE_PX / zoom;
+    const strokes = context
+        .shapesNear(capsuleBox({ from, to, radius }))
+        .filter((shape): shape is PenShape => shape.type === 'pen');
+    if (strokes.length === 0) return;
+    // Stacking order before any cut: new pieces only ever land just above
+    // their own stroke, so they never change another stroke's neighbour
+    const all = context.doc.all();
+    context.doc.transact(() => {
+        for (const stroke of strokes) {
+            // Points are relative to the stroke's x, y: cut in that frame
+            const capsule: Capsule = {
+                from: { x: from.x - stroke.x, y: from.y - stroke.y },
+                to: { x: to.x - stroke.x, y: to.y - stroke.y },
+                radius,
+            };
+            const runs = cutPolyline(stroke.points, capsule, minLength);
+            if (runs === null) continue;
+            if (runs.length === 0) {
+                context.doc.remove(stroke.id);
+                continue;
+            }
+            const [first, ...rest] = runs.map(run => roundPoints(run));
+            // Re-cutting a rounded end can give back the same points
+            if (rest.length === 0 && samePoints(first!, stroke.points)) {
+                continue;
+            }
+            context.doc.put({ ...stroke, points: first! });
+            if (rest.length === 0) continue;
+            const above = indexAbove(all, stroke);
+            let below = stroke.index;
+            for (const points of rest) {
+                const index = indexBetween(below, above);
+                context.doc.put({ ...stroke, id: createId(), index, points });
+                below = index;
+            }
+        }
+    });
+}
+
+/**
+ * The eraser: it cuts pen strokes. Dragging sweeps a band as wide as the
+ * eraser (`eraserWidth`, in screen pixels); every pen stroke it passes over is
+ * cut where it crosses the band's edge, and the parts inside are gone. Cutting
+ * happens live, on every move, and the whole drag is one undo step; a tap
+ * erases a disk. Other shapes are never touched. It stays picked.
  *
  * @group Whiteboard Editor
  */
@@ -67,9 +109,10 @@ export function createEraserTool(
                 reactions: {
                     pointerDown: {
                         action: (ctx, p) => {
+                            ctx.history.begin();
                             last = p.world;
-                            const shape = ctx.shapeAt(p.world);
-                            if (shape) ctx.overlay.erasing.add(shape.id);
+                            ctx.overlay.eraser = p.world;
+                            eraseAlong(ctx, p.world, p.world);
                         },
                         defaultTargetState: 'ERASING',
                     },
@@ -78,25 +121,19 @@ export function createEraserTool(
             ERASING: {
                 reactions: {
                     pointerMove: {
+                        // Every move cuts, drag or not: re-erasing a spot is
+                        // harmless
                         action: (ctx, p) => {
-                            // A tap jitters; only a drag sweeps
-                            if (!p.dragging) return;
-                            markAlong(ctx, last, p.world);
+                            ctx.overlay.eraser = p.world;
+                            eraseAlong(ctx, last, p.world);
                             last = p.world;
                         },
                     },
                     pointerUp: {
-                        action: ctx => {
-                            const marked = [...ctx.overlay.erasing];
-                            ctx.overlay.erasing.clear();
-                            if (marked.length > 0) ctx.doc.remove(marked);
-                        },
+                        action: ctx => ctx.history.end(),
                         defaultTargetState: 'IDLE',
                     },
-                    cancel: {
-                        action: ctx => ctx.overlay.erasing.clear(),
-                        defaultTargetState: 'IDLE',
-                    },
+                    cancel: cancelGesture,
                 },
             },
         },

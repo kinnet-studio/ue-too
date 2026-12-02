@@ -15,7 +15,7 @@ import type { WhiteboardTheme } from './theme';
  * @group Whiteboard Rendering
  */
 export interface PaintOptions {
-    /** Drawn at 30% opacity (shapes the eraser has marked) */
+    /** Drawn at 30% opacity */
     faded?: boolean;
     /** Text left out (the shape whose text is being edited) */
     hideText?: boolean;
