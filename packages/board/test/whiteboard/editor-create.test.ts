@@ -10,6 +10,7 @@ import type { Editor } from '../../src/whiteboard/editor/editor';
 import type { PointPair } from '../../src/whiteboard/geometry/simplify';
 import {
     type SmoothOptions,
+    isCorner,
     smoothStroke,
 } from '../../src/whiteboard/geometry/smooth';
 import { type PathOp, sketchShape } from '../../src/whiteboard/render/sketch';
@@ -345,6 +346,82 @@ describe('creating shapes', () => {
                 smoothStroke(samples, options)
             );
         }
+    });
+
+    it('a curve, a sharp turn and a curve match smoothStroke at every move', () => {
+        const { editor } = makeEditor();
+        editor.setTool('pen');
+        const options: SmoothOptions = {
+            cornerAngle: Math.PI / 3,
+            minSegment: 4,
+            tolerance: 0.25,
+        };
+        // Walk a heading: [turn in degrees, step length] per sample
+        const steps: [number, number][] = [
+            [0, 30],
+            [25, 30],
+            [25, 30],
+            [25, 30],
+            [25, 30],
+            // The sharp turn, long segments on both sides
+            [100, 30],
+            [25, 30],
+            // A segment under 4 px
+            [25, 3],
+            [25, 30],
+            [25, 30],
+            [25, 30],
+        ];
+        const path: Pt[] = [{ x: 150, y: 300 }];
+        let heading = 0;
+        for (const [turn, length] of steps) {
+            heading += (turn * Math.PI) / 180;
+            const last = path[path.length - 1]!;
+            path.push({
+                x: last.x + length * Math.cos(heading),
+                y: last.y + length * Math.sin(heading),
+            });
+        }
+        const cornerIndex = 5;
+        const [first, ...rest] = path;
+        editor.input.down(mouse(first!.x, first!.y));
+        const origin = editor.toWorld(first!);
+        const samples: PointPair[] = [[0, 0]];
+        for (const p of rest) {
+            editor.input.move(mouse(p.x, p.y));
+            const world = editor.toWorld(p);
+            samples.push([world.x - origin.x, world.y - origin.y]);
+            expect((only(editor) as PenShape).points).toEqual(
+                smoothStroke(samples, options)
+            );
+        }
+        // The turn really is a corner, and the arcs on both sides aren't
+        expect(
+            isCorner(
+                samples[cornerIndex - 1]!,
+                samples[cornerIndex]!,
+                samples[cornerIndex + 1]!,
+                options.cornerAngle
+            )
+        ).toBe(true);
+        const last = rest[rest.length - 1]!;
+        editor.input.up(mouse(last.x, last.y));
+        const points = worldPoints(only(editor) as PenShape);
+        const corner = path[cornerIndex]!;
+        const nearest = Math.min(
+            ...points.map(p => Math.hypot(p.x - corner.x, p.y - corner.y))
+        );
+        expect(nearest).toBeLessThanOrEqual(0.01);
+        // Both arcs gained curve points that aren't samples
+        const split = points.findIndex(
+            p => Math.hypot(p.x - corner.x, p.y - corner.y) <= 0.01
+        );
+        const extra = (part: Pt[]) =>
+            part.filter(
+                p => !path.some(v => Math.hypot(p.x - v.x, p.y - v.y) <= 0.01)
+            ).length;
+        expect(extra(points.slice(0, split))).toBeGreaterThan(0);
+        expect(extra(points.slice(split + 1))).toBeGreaterThan(0);
     });
 
     it('the eraser cuts a smoothed stroke where it is drawn', () => {
