@@ -144,6 +144,9 @@ export class PointerInput {
         if (owned !== this._overOwned) {
             this._overOwned = owned;
             this._deps.setCursor(owned ? 'pointer' : null);
+            // Over an app's control the hover is not the whiteboard's: tools
+            // hide their hover feedback as if the pointer left the canvas
+            if (owned) this._deps.dispatch('pointerLeave', {});
         }
         if (!owned) {
             this._deps.dispatch(

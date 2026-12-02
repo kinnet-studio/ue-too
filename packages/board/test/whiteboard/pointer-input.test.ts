@@ -98,10 +98,25 @@ describe('PointerInput', () => {
         expect(names()).toEqual([]);
         input.move(mouse(150, 0));
         expect(cursors.at(-1)).toBe('pointer');
-        expect(names()).toEqual([]);
+        expect(names()).toEqual(['pointerLeave']);
         input.move(mouse(10, 0));
         expect(cursors.at(-1)).toBe(null);
-        expect(names()).toEqual(['pointerMove']);
+        expect(names()).toEqual(['pointerLeave', 'pointerMove']);
+    });
+
+    it('a hover entering an owned spot reports pointerLeave once', () => {
+        const { input, names } = setup({
+            ownsPointer: client => client.x > 100,
+        });
+        input.move(mouse(10, 0));
+        input.move(mouse(150, 0));
+        input.move(mouse(160, 0));
+        input.move(mouse(170, 0));
+        expect(names()).toEqual(['pointerMove', 'pointerLeave']);
+        input.move(mouse(20, 0));
+        expect(names()).toEqual(['pointerMove', 'pointerLeave', 'pointerMove']);
+        input.move(mouse(150, 0));
+        expect(names().at(-1)).toBe('pointerLeave');
     });
 
     it('hover moves report pressed: false', () => {

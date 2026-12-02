@@ -434,6 +434,22 @@ describe('eraser cursor', () => {
         expect(calls[0]!.args[1]).toBeCloseTo(world.y);
     });
 
+    it('hides over an app-owned control and returns outside it', () => {
+        const { editor } = eraserOn([], {
+            background: {
+                hitTest: () => false,
+                activate: () => {},
+                ownsPointer: client => client.x > 150,
+            },
+        });
+        editor.input.move(mouse(100, 50));
+        expect(arcs(editor)).toHaveLength(1);
+        editor.input.move(mouse(200, 50));
+        expect(arcs(editor)).toHaveLength(0);
+        editor.input.move(mouse(120, 50));
+        expect(arcs(editor)).toHaveLength(1);
+    });
+
     it('setEraserWidth resizes it', () => {
         const { editor } = eraserOn([]);
         editor.setEraserWidth(32);
