@@ -678,7 +678,9 @@ export class PointCal {
  *
  * @remarks
  * A segment passing through the circle yields two entries, one that starts or
- * ends inside yields one, and a tangent segment yields a single entry.
+ * ends inside yields one. A tangent segment yields a single entry only when the
+ * discriminant is exactly zero; a near-tangent segment may yield none or two
+ * nearly equal entries.
  * A zero-length segment or a `radius` that is not positive yields an empty array.
  *
  * @example
@@ -696,11 +698,11 @@ export class PointCal {
  * @category Geometric Calculations
  */
 export function segmentCircleIntersections(
-    start: point,
-    end: point,
-    center: point,
+    start: Point,
+    end: Point,
+    center: Point,
     radius: number
-): { intersection: point; offset: number }[] {
+): { intersection: Point; offset: number }[] {
     const dx = end.x - start.x;
     const dy = end.y - start.y;
     const fx = start.x - center.x;
