@@ -1,3 +1,14 @@
+## 0.23.1 (2026-12-09)
+
+### 🩹 Fixes
+
+- **board-pixi-react-integration:** reveal hidden scroll bars when the pointer nears the canvas edge ([#483](https://github.com/kinnet-studio/ue-too/pull/483), [#484](https://github.com/kinnet-studio/ue-too/pull/484))
+
+### ❤️ Thank You
+
+- Claude
+- vee @niuee
+
 ## 0.23.0 (2026-12-02)
 
 ### 🚀 Features
