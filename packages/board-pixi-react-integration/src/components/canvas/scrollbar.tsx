@@ -6,6 +6,10 @@ import {
     scrollBarDragToWorldDelta,
     scrollBarKeyToWorldDelta,
 } from './scrollbar-pan';
+import {
+    isScrollBarRevealHover,
+    scrollBarEdgeProximity,
+} from './scrollbar-reveal';
 
 export const ScrollBarDisplay = () => {
     const scrollBar = useViewportScrollBar();
@@ -21,6 +25,10 @@ export const ScrollBarDisplay = () => {
     const fadeMs = 180;
     const hideTimeoutRef = useRef<number | undefined>(undefined);
     const [isVisible, setIsVisible] = useState<boolean>(false);
+    // A hovering mouse or pen near the canvas's bottom or right edge. Hidden
+    // thumbs take no pointer events, so their own hover can't bring them back.
+    const [isEdgeNear, setIsEdgeNear] = useState<boolean>(false);
+    const isEdgeNearRef = useRef<boolean>(false);
 
     const [isHorizontalHovered, setIsHorizontalHovered] =
         useState<boolean>(false);
@@ -52,8 +60,9 @@ export const ScrollBarDisplay = () => {
         };
     }, [clearHideTimeout]);
 
-    const hasScrollBars =
-        (scrollBar.horizontalLength ?? 0) > 0 || (scrollBar.verticalLength ?? 0) > 0;
+    const hasHorizontal = (scrollBar.horizontalLength ?? 0) > 0;
+    const hasVertical = (scrollBar.verticalLength ?? 0) > 0;
+    const hasScrollBars = hasHorizontal || hasVertical;
 
     useEffect(() => {
         if (!hasScrollBars) {
@@ -70,6 +79,61 @@ export const ScrollBarDisplay = () => {
         scrollBar.verticalLength,
         scheduleHide,
     ]);
+
+    // Reveal the thumbs while a hover is near an edge. The listener is
+    // passive and never cancels or stops the event, so the canvas gets the
+    // same input as before.
+    useEffect(() => {
+        if (
+            result.initialized == false ||
+            result.success == false ||
+            result.components.app.renderer == null
+        ) {
+            return;
+        }
+        const canvas = result.components.app.canvas;
+
+        const setNear = (near: boolean) => {
+            if (near === isEdgeNearRef.current) {
+                return;
+            }
+            isEdgeNearRef.current = near;
+            setIsEdgeNear(near);
+            if (!near) {
+                // Linger like after a pan, so a small overshoot doesn't
+                // flicker and the hand-off onto the thumb has no gap.
+                setIsVisible(true);
+                scheduleHide();
+            }
+        };
+
+        const onPointerMove = (event: PointerEvent) => {
+            if (!isScrollBarRevealHover(event)) {
+                setNear(false);
+                return;
+            }
+            const near = scrollBarEdgeProximity(
+                canvas.getBoundingClientRect(),
+                { x: event.clientX, y: event.clientY },
+                { horizontal: hasHorizontal, vertical: hasVertical }
+            );
+            setNear(near.horizontal || near.vertical);
+        };
+        const onPointerLeave = () => {
+            setNear(false);
+        };
+
+        canvas.addEventListener('pointermove', onPointerMove, {
+            passive: true,
+        });
+        canvas.addEventListener('pointerleave', onPointerLeave);
+        return () => {
+            canvas.removeEventListener('pointermove', onPointerMove);
+            canvas.removeEventListener('pointerleave', onPointerLeave);
+            isEdgeNearRef.current = false;
+            setIsEdgeNear(false);
+        };
+    }, [result, hasHorizontal, hasVertical, scheduleHide]);
 
     const themeThumbColor = useMemo(() => {
         if (isHorizontalActive || isVerticalActive) {
@@ -89,6 +153,7 @@ export const ScrollBarDisplay = () => {
     const focusOutline = '2px solid var(--ring, #0066cc)';
     const shouldShow =
         (hasScrollBars && isVisible) ||
+        isEdgeNear ||
         isHorizontalHovered ||
         isVerticalHovered ||
         isHorizontalActive ||
@@ -300,7 +365,7 @@ export const ScrollBarDisplay = () => {
             {/* Horizontal scroll bar */}
             <div
                 className="pointer-events-auto"
-                tabIndex={shouldShow ? 0 : -1}
+                tabIndex={hasHorizontal ? 0 : -1}
                 role="scrollbar"
                 aria-label="Horizontal scrollbar"
                 aria-orientation="horizontal"
@@ -350,7 +415,7 @@ export const ScrollBarDisplay = () => {
             {/* Vertical scroll bar */}
             <div
                 className="pointer-events-auto"
-                tabIndex={shouldShow ? 0 : -1}
+                tabIndex={hasVertical ? 0 : -1}
                 role="scrollbar"
                 aria-label="Vertical scrollbar"
                 aria-orientation="vertical"
