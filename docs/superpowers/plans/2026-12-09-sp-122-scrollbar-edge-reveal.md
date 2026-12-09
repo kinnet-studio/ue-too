@@ -28,7 +28,7 @@
 2. **A canvas that isn't at the window's top-left.** In the azabu pages the canvas sits under a header. The zone must follow the canvas rectangle, not the window edges. Pinned by Task 1 (offset rect) and Task 2 `measures the zone from the canvas rectangle`.
 3. **Drawing or dragging near an edge.** A move with a button held must not reveal, and if the pointer was already in the zone it counts as leaving. Pinned by Task 1 (`buttons`) and Task 2 `touch, or a mouse with a button held, does not reveal`.
 4. **The Pixi app is re-created (HMR, route remount).** The listener must move to the new canvas, and the old one must stop revealing. Pinned by Task 2 `follows a replaced canvas and cleans up on unmount`.
-5. **Camera with no scroll bars** (no boundaries, or rotated). Hovering the edges must do nothing, and the zero-size thumbs must not become Tab stops. Pinned by Task 2 `an axis without a thumb neither reveals nor takes Tab`.
+5. **Camera with no scroll bars, or only one** (rotated, or no boundaries on one axis; note that leaving `boundaries` out does *not* do this, because `DefaultBoardCamera` then defaults to ±10000 on both axes). Hovering an edge with no thumb must do nothing, and zero-size thumbs must not become Tab stops. Pinned by Task 2 `a camera without thumbs neither reveals nor takes Tab` and `each axis reveals and takes Tab only if it has a thumb`.
 
 ---
 
@@ -260,8 +260,9 @@ it('leaves the event alone', ...);
 // const notCancelled = move(canvas, 600, 795)
 // expect(notCancelled).toBe(true); expect(seen).toHaveLength(1); expect(seen[0].defaultPrevented).toBe(false)
 
-it('an axis without a thumb neither reveals nor takes Tab', ...);
-// makeComponents(canvas, false)  (no boundaries -> both lengths 0)
+it('a camera without thumbs neither reveals nor takes Tab', ...);
+// makeComponents(canvas, { rotated: true })  (camera.setRotation(PI/4) -> both lengths 0;
+//   NOT 'no boundaries': DefaultBoardCamera defaults to ±10000 on both axes. Corrected during execution.)
 // move(canvas, 1195, 795) -> h.style.opacity === '0'; h.tabIndex === -1; v.tabIndex === -1
 
 it('follows a replaced canvas and cleans up on unmount', ...);
@@ -275,7 +276,7 @@ it('follows a replaced canvas and cleans up on unmount', ...);
 - [ ] **Step 2: Run to verify the right tests fail**
 
 Run: `bunx nx test board-pixi-react-integration`
-Expected: FAIL. The reveal, linger and Tab tests fail: thumbs stay `opacity: '0'` / `pointer-events: none` after a hover, and `tabIndex` is `-1`. These pass already: `hovering 17 px…`, `touch…`, `a held button…`, `leaves the event alone`, `an axis without a thumb…`. They are regression pins, so passing now is fine.
+Expected: FAIL. The reveal, linger and Tab tests fail: thumbs stay `opacity: '0'` / `pointer-events: none` after a hover, and `tabIndex` is `-1`. These pass already: `hovering 17 px…`, `touch…`, `a held button…`, `leaves the event alone`, `a camera without thumbs…`. They are regression pins, so passing now is fine.
 
 - [ ] **Step 3: Implement the component change** described above.
 

@@ -53,7 +53,10 @@ function makeCanvas(
 
 function makeComponents(
     canvas: HTMLCanvasElement,
-    { rotated = false }: { rotated?: boolean } = {}
+    {
+        rotated = false,
+        horizontalOnly = false,
+    }: { rotated?: boolean; horizontalOnly?: boolean } = {}
 ) {
     const camera = new DefaultBoardCamera({
         viewPortWidth: 1200,
@@ -61,9 +64,17 @@ function makeComponents(
         boundaries: { min: { x: -5000, y: -5000 }, max: { x: 5000, y: 5000 } },
     });
     // A rotated camera has no scroll bars: getScrollBar reports both
-    // lengths as 0.
+    // lengths as 0. (Leaving `boundaries` out doesn't do that: the camera
+    // then defaults to ±10000 on both axes.)
     if (rotated) {
         camera.setRotation(Math.PI / 4);
+    }
+    // No y boundaries: horizontalLength > 0, verticalLength 0.
+    if (horizontalOnly) {
+        camera.boundaries = {
+            min: { x: -5000, y: undefined },
+            max: { x: 5000, y: undefined },
+        };
     }
     return {
         app: {
@@ -289,13 +300,35 @@ describe('ScrollBarDisplay edge reveal', () => {
         await idle();
         const seen: Event[] = [];
         canvas.addEventListener('pointermove', e => seen.push(e));
+        // Window- or document-level listeners must still get the move, so
+        // the component must not stop propagation either.
+        const bubbled: Event[] = [];
+        const onDocument = (e: Event) => bubbled.push(e);
+        document.addEventListener('pointermove', onDocument);
         const notCancelled = await move(canvas, 600, 795);
+        document.removeEventListener('pointermove', onDocument);
         expect(notCancelled).toBe(true);
         expect(seen).toHaveLength(1);
         expect(seen[0].defaultPrevented).toBe(false);
+        expect(bubbled).toHaveLength(1);
     });
 
-    it('an axis without a thumb neither reveals nor takes Tab', async () => {
+    it('each axis reveals and takes Tab only if it has a thumb', async () => {
+        const canvas = makeCanvas();
+        await mount(makeComponents(canvas, { horizontalOnly: true }));
+        await idle();
+        const { h, v } = thumbs();
+        expect(h.tabIndex).toBe(0);
+        expect(v.tabIndex).toBe(-1);
+        // The right edge belongs to the missing vertical thumb.
+        await move(canvas, 1195, 400);
+        expect(look(h)).toEqual(HIDDEN);
+        // The bottom edge belongs to the horizontal thumb.
+        await move(canvas, 600, 795);
+        expect(look(h)).toEqual(SHOWN);
+    });
+
+    it('a camera without thumbs neither reveals nor takes Tab', async () => {
         const canvas = makeCanvas();
         await mount(makeComponents(canvas, { rotated: true }));
         await idle();
@@ -325,5 +358,18 @@ describe('ScrollBarDisplay edge reveal', () => {
         const removed = off.mock.calls.map(call => call[0]);
         expect(removed).toContain('pointermove');
         expect(removed).toContain('pointerleave');
+    });
+
+    it('a canvas replaced while the pointer rests at the edge does not leave the thumbs stuck', async () => {
+        // A canvas taken out of the DOM gets no pointerleave, so the edge
+        // state must be reset when the listener moves to the new canvas.
+        const canvasA = makeCanvas();
+        await mount(makeComponents(canvasA));
+        await idle();
+        await move(canvasA, 600, 795);
+        expect(look(thumbs().h)).toEqual(SHOWN);
+        await render(makeComponents(makeCanvas()));
+        await advance(HIDE_AFTER_MS);
+        expect(look(thumbs().h)).toEqual(HIDDEN);
     });
 });
