@@ -31,7 +31,7 @@ export interface ObservableBoardCamera extends BoardCamera {
      * Subscribes to camera events with an optional AbortController for cancellation.
      *
      * @typeParam K - The event type key from CameraEventMap
-     * @param eventName - The type of camera event to listen for ('pan', 'zoom', 'rotate', or 'all')
+     * @param eventName - The type of camera event to listen for ('pan', 'zoom', 'rotate', 'boundaries', or 'all')
      * @param callback - Function called when the event occurs, receives event data and current camera state
      * @param options - Optional subscription configuration including AbortController signal
      * @returns Function to unsubscribe from the event
