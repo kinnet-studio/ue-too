@@ -14,6 +14,33 @@ import { Boundaries } from './utils/position';
 import { RotationLimits } from './utils/rotation';
 import { ZoomLevelLimits } from './utils/zoom';
 
+/** A copy for an event payload: listeners must not hold the camera's own
+ *  boundaries, which the setters below mutate in place. */
+function boundariesSnapshot(
+    boundaries: Boundaries | undefined
+): Boundaries | undefined {
+    if (boundaries === undefined) {
+        return undefined;
+    }
+    return {
+        ...(boundaries.min !== undefined ? { min: { ...boundaries.min } } : {}),
+        ...(boundaries.max !== undefined ? { max: { ...boundaries.max } } : {}),
+    };
+}
+
+/** Whether two boundaries limit the camera the same way. */
+function sameBoundaries(
+    a: Boundaries | undefined,
+    b: Boundaries | undefined
+): boolean {
+    return (
+        a?.min?.x === b?.min?.x &&
+        a?.min?.y === b?.min?.y &&
+        a?.max?.x === b?.max?.x &&
+        a?.max?.y === b?.max?.y
+    );
+}
+
 /** Default viewport width in CSS pixels */
 export const DEFAULT_BOARD_CAMERA_VIEWPORT_WIDTH = 1000;
 
@@ -149,6 +176,12 @@ export default class DefaultBoardCamera implements ObservableBoardCamera {
     /**
      * @description The boundaries of the camera in the world coordinate system.
      *
+     * @remarks
+     * Assigning boundaries that differ from the current ones triggers a
+     * 'boundaries' event (and 'all'). Writing to the returned object in place
+     * does not: assign a new object, or use {@link setHorizontalBoundaries} /
+     * {@link setVerticalBoundaries}.
+     *
      * @category Camera
      */
     get boundaries(): Boundaries | undefined {
@@ -156,7 +189,26 @@ export default class DefaultBoardCamera implements ObservableBoardCamera {
     }
 
     set boundaries(boundaries: Boundaries | undefined) {
+        const previous = boundariesSnapshot(this._baseCamera.boundaries);
         this._baseCamera.boundaries = boundaries;
+        this.notifyBoundariesChange(previous);
+    }
+
+    /** Notifies 'boundaries' (and 'all') subscribers if the boundaries now
+     *  differ from `previous`. */
+    private notifyBoundariesChange(previous: Boundaries | undefined) {
+        const current = this._baseCamera.boundaries;
+        if (sameBoundaries(previous, current)) {
+            return;
+        }
+        this._observer.notifyBoundaries(
+            { boundaries: boundariesSnapshot(current) },
+            {
+                position: this._baseCamera.position,
+                rotation: this._baseCamera.rotation,
+                zoomLevel: this._baseCamera.zoomLevel,
+            }
+        );
     }
 
     /**
@@ -451,12 +503,20 @@ export default class DefaultBoardCamera implements ObservableBoardCamera {
         return PointCal.addVector(cameraFrameCenter, delta2Point);
     }
 
+    /**
+     * Sets the horizontal (x-axis) boundaries, keeping the vertical ones.
+     * Triggers a 'boundaries' event (and 'all') if they change.
+     *
+     * @param min - Minimum x in world coordinates
+     * @param max - Maximum x in world coordinates (swapped with min if smaller)
+     */
     setHorizontalBoundaries(min: number, max: number) {
         if (min > max) {
             let temp = max;
             max = min;
             min = temp;
         }
+        const previous = boundariesSnapshot(this._baseCamera.boundaries);
         if (this._baseCamera.boundaries == undefined) {
             this._baseCamera.boundaries = { min: undefined, max: undefined };
         }
@@ -468,18 +528,27 @@ export default class DefaultBoardCamera implements ObservableBoardCamera {
         }
         this._baseCamera.boundaries.min.x = min;
         this._baseCamera.boundaries.max.x = max;
+        this.notifyBoundariesChange(previous);
         //NOTE leave for future optimization when setting the boundaries if the camera lies outside the boundaries clamp the position of the camera
         // if(!this.withinBoundaries(this.position)){
         //     this.position = this.clampPoint(this.position);
         // }
     }
 
+    /**
+     * Sets the vertical (y-axis) boundaries, keeping the horizontal ones.
+     * Triggers a 'boundaries' event (and 'all') if they change.
+     *
+     * @param min - Minimum y in world coordinates
+     * @param max - Maximum y in world coordinates (swapped with min if smaller)
+     */
     setVerticalBoundaries(min: number, max: number) {
         if (min > max) {
             let temp = max;
             max = min;
             min = temp;
         }
+        const previous = boundariesSnapshot(this._baseCamera.boundaries);
         if (this._baseCamera.boundaries == undefined) {
             this._baseCamera.boundaries = { min: undefined, max: undefined };
         }
@@ -491,13 +560,14 @@ export default class DefaultBoardCamera implements ObservableBoardCamera {
         }
         this._baseCamera.boundaries.min.y = min;
         this._baseCamera.boundaries.max.y = max;
+        this.notifyBoundariesChange(previous);
     }
 
     /**
      * Subscribes to camera events with optional AbortController for cancellation.
      *
      * @typeParam K - The event type key from CameraEventMap
-     * @param eventName - Event type to listen for: 'pan', 'zoom', 'rotate', or 'all'
+     * @param eventName - Event type to listen for: 'pan', 'zoom', 'rotate', 'boundaries', or 'all'
      * @param callback - Function called when event occurs, receives event data and camera state
      * @param options - Optional subscription configuration including AbortController signal
      * @returns Function to unsubscribe from this event
@@ -507,7 +577,8 @@ export default class DefaultBoardCamera implements ObservableBoardCamera {
      * - 'pan': Triggered when camera position changes
      * - 'zoom': Triggered when zoom level changes
      * - 'rotate': Triggered when rotation changes
-     * - 'all': Triggered for any camera change (pan, zoom, or rotate)
+     * - 'boundaries': Triggered when the position boundaries change
+     * - 'all': Triggered for any camera change (pan, zoom, rotate, or boundaries)
      *
      * Use the AbortController pattern to manage multiple subscriptions:
      *
@@ -530,6 +601,8 @@ export default class DefaultBoardCamera implements ObservableBoardCamera {
      *     console.log('Zoom event:', event.deltaZoomAmount);
      *   } else if (event.type === 'rotate') {
      *     console.log('Rotate event:', event.deltaRotation);
+     *   } else if (event.type === 'boundaries') {
+     *     console.log('Boundaries event:', event.boundaries);
      *   }
      * });
      *

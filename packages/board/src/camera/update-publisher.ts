@@ -6,6 +6,7 @@ import {
     Observer,
     SubscriptionOptions,
 } from '../utils/observable';
+import { Boundaries } from './utils/position';
 
 /**
  * Payload for camera pan (position change) events.
@@ -44,6 +45,23 @@ export type CameraRotateEventPayload = {
 };
 
 /**
+ * Payload for camera boundaries (pan area) change events.
+ *
+ * @property boundaries - The camera's new position boundaries
+ *
+ * @remarks
+ * The boundaries limit where the camera can move; changing them moves
+ * nothing, but changes what a scroll bar shows (its thumb's length and
+ * position are relative to the boundaries).
+ *
+ * @category Camera
+ */
+export type CameraBoundariesEventPayload = {
+    /** A copy of the new boundaries, or undefined when they were removed */
+    boundaries: Boundaries | undefined;
+};
+
+/**
  * Mapping of camera event names to their payload types.
  * Used for type-safe event subscription.
  *
@@ -56,7 +74,9 @@ export type CameraEventMap = {
     zoom: CameraZoomEventPayload;
     /** Rotation change event */
     rotate: CameraRotateEventPayload;
-    /** Any camera change event (union of pan, zoom, rotate) */
+    /** Position boundaries change event */
+    boundaries: CameraBoundariesEventPayload;
+    /** Any camera change event (union of pan, zoom, rotate, boundaries) */
     all: AllCameraEventPayload;
 };
 
@@ -94,6 +114,17 @@ export type CameraZoomEvent = {
 } & CameraZoomEventPayload;
 
 /**
+ * Boundaries event with discriminated type field for 'all' event handling.
+ * Includes type discriminator and boundaries payload.
+ *
+ * @category Camera
+ */
+export type CameraBoundariesEvent = {
+    /** Event type discriminator */
+    type: 'boundaries';
+} & CameraBoundariesEventPayload;
+
+/**
  * Snapshot of camera state at the time an event occurs.
  * Passed to all event callbacks alongside the event payload.
  *
@@ -117,7 +148,8 @@ export type CameraState = {
 export type AllCameraEventPayload =
     | CameraRotateEvent
     | CameraPanEvent
-    | CameraZoomEvent;
+    | CameraZoomEvent
+    | CameraBoundariesEvent;
 
 /**
  * Generic callback function type for camera events.
@@ -173,6 +205,13 @@ export type ZoomObserver = Callback<'zoom'>;
 export type RotateObserver = Callback<'rotate'>;
 
 /**
+ * Callback type for boundaries change events.
+ *
+ * @category Camera
+ */
+export type BoundariesObserver = Callback<'boundaries'>;
+
+/**
  * Callback type for the 'all' event that fires on any camera change.
  *
  * @category Camera
@@ -181,13 +220,13 @@ export type AllObserver = Callback<'all'>;
 
 /**
  * Event publisher for camera state changes using the Observable pattern.
- * Manages subscriptions and notifications for pan, zoom, and rotate events.
+ * Manages subscriptions and notifications for pan, zoom, rotate and boundaries events.
  *
  * @remarks
  * This class is used internally by {@link DefaultBoardCamera} to implement the event system.
  * You typically don't instantiate this directly unless building custom camera implementations.
  *
- * Each specific event (pan, zoom, rotate) also triggers the 'all' event, allowing
+ * Each specific event (pan, zoom, rotate, boundaries) also triggers the 'all' event, allowing
  * listeners to subscribe to any camera change with a single handler.
  *
  * @example
@@ -213,6 +252,7 @@ export class CameraUpdatePublisher {
     private pan: Observable<Parameters<Callback<'pan'>>>;
     private zoom: Observable<Parameters<Callback<'zoom'>>>;
     private rotate: Observable<Parameters<Callback<'rotate'>>>;
+    private boundaries: Observable<Parameters<Callback<'boundaries'>>>;
     private all: Observable<Parameters<Callback<'all'>>>;
 
     /**
@@ -222,6 +262,9 @@ export class CameraUpdatePublisher {
         this.pan = new AsyncObservable<Parameters<Callback<'pan'>>>();
         this.zoom = new AsyncObservable<Parameters<Callback<'zoom'>>>();
         this.rotate = new AsyncObservable<Parameters<Callback<'rotate'>>>();
+        this.boundaries = new AsyncObservable<
+            Parameters<Callback<'boundaries'>>
+        >();
         this.all = new AsyncObservable<Parameters<Callback<'all'>>>();
     }
 
@@ -271,10 +314,28 @@ export class CameraUpdatePublisher {
     }
 
     /**
+     * Notifies all boundaries event subscribers.
+     * Also triggers the 'all' event with type discrimination.
+     *
+     * @param event - Boundaries event payload containing the new boundaries
+     * @param cameraState - Current camera state snapshot
+     */
+    notifyBoundaries(
+        event: CameraEventMap['boundaries'],
+        cameraState: CameraState
+    ): void {
+        this.boundaries.notify(event, cameraState);
+        this.all.notify(
+            { type: 'boundaries', boundaries: event.boundaries },
+            cameraState
+        );
+    }
+
+    /**
      * Subscribes to camera events with type-safe callbacks and optional AbortController support.
      *
      * @typeParam K - The event type key from CameraEventMap
-     * @param eventName - Event type to subscribe to ('pan', 'zoom', 'rotate', or 'all')
+     * @param eventName - Event type to subscribe to ('pan', 'zoom', 'rotate', 'boundaries', or 'all')
      * @param callback - Function called when the event occurs
      * @param options - Optional subscription options including AbortController signal
      * @returns Function that unsubscribes this callback when called
@@ -314,6 +375,9 @@ export class CameraUpdatePublisher {
      *     case 'rotate':
      *       console.log('Rotate:', event.deltaRotation);
      *       break;
+     *     case 'boundaries':
+     *       console.log('Boundaries:', event.boundaries);
+     *       break;
      *   }
      * });
      * ```
@@ -337,6 +401,11 @@ export class CameraUpdatePublisher {
             case 'rotate':
                 return this.rotate.subscribe(
                     callback as Observer<Parameters<Callback<'rotate'>>>,
+                    options
+                );
+            case 'boundaries':
+                return this.boundaries.subscribe(
+                    callback as Observer<Parameters<Callback<'boundaries'>>>,
                     options
                 );
             case 'all':
