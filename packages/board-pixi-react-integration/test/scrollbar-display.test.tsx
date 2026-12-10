@@ -373,3 +373,74 @@ describe('ScrollBarDisplay edge reveal', () => {
         expect(look(thumbs().h)).toEqual(HIDDEN);
     });
 });
+
+describe('ScrollBarDisplay follows the camera boundaries', () => {
+    // The camera: 1200 × 800 viewport at zoom 1, centred on the origin,
+    // boundaries ±5000. A thumb's length is the viewport's share of the
+    // boundaries, and its offset is where the viewport starts in them:
+    // horizontal 1200 / 10000 × 1200 = 144 px long at 4400 / 10000 × 1200 =
+    // 528 px; vertical 800 / 10000 × 800 = 64 px long at 4600 / 10000 × 800 =
+    // 368 px.
+    function geometry() {
+        const { h, v } = thumbs();
+        return {
+            h: { length: h.style.width, offset: h.style.left },
+            v: { length: v.style.height, offset: v.style.top },
+        };
+    }
+
+    async function change(fn: () => void) {
+        // Camera events arrive on a microtask; act flushes them.
+        await act(async () => fn());
+    }
+
+    it('assigning new boundaries updates both thumbs without a pan or zoom', async () => {
+        const components = makeComponents(makeCanvas());
+        await mount(components);
+        expect(geometry()).toEqual({
+            h: { length: '144px', offset: '528px' },
+            v: { length: '64px', offset: '368px' },
+        });
+
+        // ±10000: 1200 / 20000 × 1200 = 72 px at 9400 / 20000 × 1200 =
+        // 564 px; 800 / 20000 × 800 = 32 px at 9600 / 20000 × 800 = 384 px.
+        await change(() => {
+            components.camera.boundaries = {
+                min: { x: -10000, y: -10000 },
+                max: { x: 10000, y: 10000 },
+            };
+        });
+        expect(geometry()).toEqual({
+            h: { length: '72px', offset: '564px' },
+            v: { length: '32px', offset: '384px' },
+        });
+    });
+
+    it('setHorizontalBoundaries, which writes the boundaries in place, updates the thumb', async () => {
+        const components = makeComponents(makeCanvas());
+        await mount(components);
+
+        await change(() =>
+            components.camera.setHorizontalBoundaries(-10000, 10000)
+        );
+        expect(geometry()).toEqual({
+            h: { length: '72px', offset: '564px' },
+            v: { length: '64px', offset: '368px' },
+        });
+    });
+
+    it('a boundaries change reveals hidden thumbs for the hide delay', async () => {
+        const components = makeComponents(makeCanvas());
+        await mount(components);
+        await idle();
+        expect(look(thumbs().h)).toEqual(HIDDEN);
+
+        await change(() =>
+            components.camera.setVerticalBoundaries(-10000, 10000)
+        );
+        expect(look(thumbs().h)).toEqual(SHOWN);
+        expect(look(thumbs().v)).toEqual(SHOWN);
+        await idle();
+        expect(look(thumbs().h)).toEqual(HIDDEN);
+    });
+});
