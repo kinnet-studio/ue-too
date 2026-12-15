@@ -245,3 +245,61 @@ export function smoothStroke(
     }
     return points;
 }
+
+/**
+ * The smoothed stroke after the newest of `samples` arrived (the same as
+ * `smoothStroke(samples, options)`), settling one more segment into
+ * `settled`, so each new sample smooths two segments however long the
+ * stroke is.
+ *
+ * Sample `n` decides the last unknowns of segment `n − 2`: its far
+ * neighbour, and whether sample `n − 1` is a corner. That segment and
+ * sample `n − 1` join `settled`; segment `n − 1` is drawn one-sided, with
+ * what is known so far.
+ *
+ * @param samples - The pointer samples so far, at least two
+ * @param settled - The caller's settled points: create it as `[samples[0]]`
+ * when the stroke starts. It is appended to, never rewritten
+ * @param options - How to smooth
+ * @returns The smoothed stroke, starting with the contents of `settled`
+ *
+ * @group Whiteboard Geometry
+ */
+export function extendSmoothStroke(
+    samples: PointPair[],
+    settled: PointPair[],
+    options: SmoothOptions
+): PointPair[] {
+    const n = samples.length - 1;
+    const newest = samples[n]!;
+    const previous = samples[n - 1]!;
+    if (n === 1) return [...settled, newest];
+    const older = samples[n - 2]!;
+    // Whether sample n − 1 is a corner, where the segments on both sides end
+    const corner = isCorner(older, previous, newest, options.cornerAngle);
+    // Whether segment n − 2 starts one-sided: at the stroke's start or a corner
+    const startsOneSided =
+        n === 2 ||
+        isCorner(samples[n - 3]!, older, previous, options.cornerAngle);
+    settled.push(
+        ...smoothSegment(
+            startsOneSided ? null : samples[n - 3]!,
+            older,
+            previous,
+            corner ? null : newest,
+            options
+        ),
+        previous
+    );
+    return [
+        ...settled,
+        ...smoothSegment(
+            corner ? null : older,
+            previous,
+            newest,
+            null,
+            options
+        ),
+        newest,
+    ];
+}
