@@ -5,6 +5,7 @@ import { createId } from '../../document/ids';
 import type { PenShape, Shape } from '../../document/types';
 import { type Capsule, capsuleBox, cutPolyline } from '../../geometry/erase';
 import { type PointPair, roundPoints } from '../../geometry/simplify';
+import { ERASER_MIN_PIECE_PX } from '../../geometry/stroke-defaults';
 import {
     type ToolContext,
     type ToolMachine,
@@ -18,9 +19,6 @@ import { cancelGesture } from './shared';
  * @group Whiteboard Editor
  */
 export type EraserStates = 'IDLE' | 'ERASING';
-
-// Pieces shorter than this on screen are dropped: too small to see or grab
-const MIN_PIECE_PX = 0.5;
 
 function samePoints(a: PointPair[], b: PointPair[]): boolean {
     return (
@@ -47,7 +45,7 @@ function indexAbove(all: readonly Shape[], shape: Shape): string | null {
 function eraseAlong(context: ToolContext, from: Point, to: Point): void {
     const zoom = context.zoom();
     const radius = context.eraserWidth() / 2 / zoom;
-    const minLength = MIN_PIECE_PX / zoom;
+    const minLength = ERASER_MIN_PIECE_PX / zoom;
     const strokes = context
         .shapesNear(capsuleBox({ from, to, radius }))
         .filter((shape): shape is PenShape => shape.type === 'pen');

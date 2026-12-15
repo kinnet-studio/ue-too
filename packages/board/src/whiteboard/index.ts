@@ -21,6 +21,9 @@ export * from './geometry/text';
 export * from './geometry/bounds';
 export * from './geometry/hit-test';
 export * from './geometry/simplify';
+export * from './geometry/smooth';
+export * from './geometry/erase';
+export * from './geometry/stroke-defaults';
 
 export * from './render/random';
 export * from './render/sketch';

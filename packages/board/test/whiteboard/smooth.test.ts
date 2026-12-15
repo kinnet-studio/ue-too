@@ -3,10 +3,12 @@ import { describe, expect, it } from 'vitest';
 import type { PointPair } from '../../src/whiteboard/geometry/simplify';
 import {
     type SmoothOptions,
+    extendSmoothStroke,
     isCorner,
     smoothSegment,
     smoothStroke,
 } from '../../src/whiteboard/geometry/smooth';
+import { penSmoothOptions } from '../../src/whiteboard/geometry/stroke-defaults';
 
 const options: SmoothOptions = {
     cornerAngle: Math.PI / 3,
@@ -401,5 +403,30 @@ describe('isCorner', () => {
         expect(isCorner(ten[0]!, ten[1]!, ten[2]!, Math.PI / 3)).toBe(false);
         expect(isCorner([0, 0], [0, 0], [30, 10], Math.PI / 3)).toBe(true);
         expect(isCorner([0, 0], [30, 10], [30, 10], Math.PI / 3)).toBe(true);
+    });
+
+    it('extendSmoothStroke gives smoothStroke after every sample, and settled only grows', () => {
+        // a curve, a sharp turn, another curve
+        const all: PointPair[] = [
+            [0, 0],
+            [10, 0],
+            [20, 2],
+            [30, 8],
+            [30, 40],
+            [31, 80],
+            [60, 82],
+            [90, 80],
+        ];
+        const strokeOptions = penSmoothOptions(1);
+        const samples: PointPair[] = [all[0]!];
+        const settled: PointPair[] = [all[0]!];
+        for (const s of all.slice(1)) {
+            const before = settled.map(p => [...p]);
+            samples.push(s);
+            const live = extendSmoothStroke(samples, settled, strokeOptions);
+            expect(live).toEqual(smoothStroke(samples, strokeOptions));
+            expect(settled.slice(0, before.length)).toEqual(before);
+            expect(live.slice(0, settled.length)).toEqual(settled);
+        }
     });
 });
