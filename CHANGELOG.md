@@ -1,3 +1,20 @@
+## 0.24.0 (2026-12-15)
+
+### 🚀 Features
+
+- **board:** boundaries camera event so scroll bars follow a growing pan area ([#485](https://github.com/kinnet-studio/ue-too/pull/485))
+- **board:** export whiteboard stroke smoothing and eraser geometry ([#486](https://github.com/kinnet-studio/ue-too/pull/486))
+
+### 🩹 Fixes
+
+- **board-pixi-react-integration:** reveal hidden scroll bars when the pointer nears the canvas edge ([#483](https://github.com/kinnet-studio/ue-too/pull/483))
+
+### ❤️ Thank You
+
+- Claude
+- Claude Opus 5.5
+- vee @niuee
+
 ## 0.23.0 (2026-12-02)
 
 ### 🚀 Features
