@@ -57,6 +57,41 @@ function expectPoints(actual: PointPair[], expected: PointPair[]): void {
 }
 
 describe('the eraser', () => {
+    it('cuts a denoised stroke twice without reshaping the surviving points', () => {
+        const { editor } = makeEditor({ initialTool: 'pen' });
+        const path = Array.from({ length: 61 }, (_, i) => ({
+            x: 20 + i * 2,
+            y: 50 + 0.9 * (i % 2),
+        }));
+        dragPath(editor, path);
+        const original = pens(editor);
+        // The alternating 0.9 px jitter is now within simplification tolerance.
+        expect(original[0]!.points).toHaveLength(2);
+        editor.setTool('eraser');
+        drag(editor, { x: 60, y: 20 }, { x: 60, y: 80 });
+        const once = pens(editor);
+        expect(once).toHaveLength(2);
+        drag(editor, { x: 100, y: 20 }, { x: 100, y: 80 });
+        const twice = pens(editor);
+        expect(twice).toHaveLength(3);
+        expect(twice[0]).toEqual(once[0]);
+        expectPoints(twice[1]!.points, [
+            [48, 0],
+            [72, 0],
+        ]);
+        expectPoints(twice[2]!.points, [
+            [88, 0],
+            [120, 0],
+        ]);
+        editor.undo();
+        expect(pens(editor)).toEqual(once);
+        editor.undo();
+        expect(pens(editor)).toEqual(original);
+        editor.redo();
+        editor.redo();
+        expect(pens(editor)).toEqual(twice);
+    });
+
     it('a drag across a stroke cuts it in two', () => {
         const { editor } = eraserOn([stroke()]);
         drag(editor, { x: 100, y: 0 }, { x: 100, y: 100 });

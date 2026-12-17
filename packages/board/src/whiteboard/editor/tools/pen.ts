@@ -29,10 +29,10 @@ export type PenStates = 'IDLE' | 'DRAWING';
  *
  * @remarks
  * Strokes are smoothed as they are drawn: the stored points follow a curve
- * through the pointer samples, so a curve drawn quickly comes out round,
+ * through jitter-filtered samples, so a curve drawn quickly comes out round,
  * while a sample where the stroke turns sharply stays a sharp corner. The
- * newest segment bends with the samples so far and settles when the next
- * sample arrives; nothing is reshaped when the pen lifts, so the finished
+ * newest segments bend with the samples so far and settle as more
+ * samples arrive; nothing is reshaped when the pen lifts, so the finished
  * stroke is the one on screen (only simplified, within half a screen pixel).
  *
  * @group Whiteboard Editor
@@ -41,8 +41,7 @@ export function createPenTool(context: ToolContext): ToolMachine<PenStates> {
     let stroke: PenShape | null = null;
     // The pointer samples, relative to the stroke's x, y
     let samples: PointPair[] = [];
-    // The smoothed stroke up to the second-to-last sample: segments that no
-    // later sample can change
+    // The prefix of the stroke that later samples can no longer change.
     let settled: PointPair[] = [];
 
     return createToolMachine<PenStates>(
