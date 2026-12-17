@@ -93,14 +93,33 @@ jobs:
                   TAG=$(node scripts/dist-tag.mjs @ue-too/math "$VERSION")
                   echo "Releasing $VERSION under npm dist-tag: ${TAG:-unknown (npm default)}"
                   echo "tag=$TAG" >> $GITHUB_OUTPUT
-            - name: Create token for protected main
+            - name: Grant read access to shared actions
               if: github.ref == 'refs/heads/main' && !inputs.dry-run
-              id: app-token
+              id: shared-read
               uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
               with:
                   client-id: ${{ vars.AUTOMATION_CLIENT_ID }}
                   private-key: ${{ secrets.AUTOMATION_PRIVATE_KEY }}
-                  permission-contents: write
+                  owner: kinnet-studio
+                  repositories: github-actions
+                  permission-contents: read
+            - name: Check out private release actions
+              if: github.ref == 'refs/heads/main' && !inputs.dry-run
+              uses: actions/checkout@v5
+              with:
+                  repository: kinnet-studio/github-actions
+                  ref: v1
+                  path: .github/shared-actions
+                  token: ${{ steps.shared-read.outputs.token }}
+                  persist-credentials: false
+                  sparse-checkout: actions
+            - name: Create token for protected main
+              if: github.ref == 'refs/heads/main' && !inputs.dry-run
+              id: app-token
+              uses: ./.github/shared-actions/actions/release-token
+              with:
+                  client-id: ${{ vars.AUTOMATION_CLIENT_ID }}
+                  private-key: ${{ secrets.AUTOMATION_PRIVATE_KEY }}
 
             - name: Publish packages
               if: ${{ github.event.inputs.dry-run != 'true' }}
@@ -128,13 +147,10 @@ jobs:
                   git tag -l ${{ steps.get-version.outputs.tag }}
             - name: Push release commit and tags to main
               if: github.ref == 'refs/heads/main' && !inputs.dry-run
-              env:
-                  GH_TOKEN: ${{ steps.app-token.outputs.token }}
-              run: |
-                  # Override checkout's authorization header only for this push.
-                  git -c http.https://github.com/.extraheader= \
-                    -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
-                    push --follow-tags origin HEAD:refs/heads/main
+              uses: ./.github/shared-actions/actions/push-protected-branch
+              with:
+                  token: ${{ steps.app-token.outputs.token }}
+                  follow-tags: 'true'
             - name: Push release commit and tags to version branch
               if: ${{ !inputs.dry-run && startsWith(github.ref, 'refs/heads/version') }}
               run: git push --follow-tags
