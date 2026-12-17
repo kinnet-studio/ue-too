@@ -24,6 +24,7 @@ describe('stroke defaults', () => {
         expect(penSmoothOptions(2)).toEqual({
             cornerAngle: Math.PI / 3,
             minSegment: 2,
+            gaussianMaxStep: 2,
             tolerance: 0.125,
         });
     });

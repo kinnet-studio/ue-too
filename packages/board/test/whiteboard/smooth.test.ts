@@ -173,6 +173,58 @@ function worstDeviation(samples: PointPair[], opts: SmoothOptions): number {
     return worst;
 }
 
+describe('pen sample filtering', () => {
+    it.each([0.5, 1, 4])('damps screen-space jitter at zoom %s', zoom => {
+        const samples: PointPair[] = [
+            [0, 0],
+            [2 / zoom, 1 / zoom],
+            [4 / zoom, 0],
+        ];
+        const points = smoothStroke(samples, penSmoothOptions(zoom));
+        expect(points[0]).toEqual(samples[0]);
+        expect(points[1]![1] * zoom).toBeCloseTo(0.45186, 5);
+        expect(points[points.length - 1]).toEqual(samples[2]);
+        expect(samples[1]![1] * zoom).toBe(1);
+    });
+
+    it('keeps tight corners and sparse curves intact', () => {
+        const samples: PointPair[] = [
+            [0, 0],
+            [2, 0],
+            [2, 2],
+            [20, 32],
+            [50, 50],
+        ];
+        expect(smoothStroke(samples, penSmoothOptions(1))).toEqual(
+            smoothStroke(samples, options)
+        );
+    });
+
+    it('matches batch smoothing as dense and sparse samples alternate', () => {
+        const path: PointPair[] = [
+            [0, 0],
+            [12, 0],
+            [15, 1],
+            [18, 1],
+            [21, 2],
+            [32, 6],
+            [34, 6],
+            [36, 7],
+            [36, 10],
+            [36, 10],
+            [39, 11],
+        ];
+        const settled = [path[0]!];
+        const opts = penSmoothOptions(1);
+        for (let n = 2; n <= path.length; n++) {
+            const samples = path.slice(0, n);
+            const live = extendSmoothStroke(samples, settled, opts);
+            expect(live).toEqual(smoothStroke(samples, opts));
+            expect(live.slice(0, settled.length)).toEqual(settled);
+        }
+    });
+});
+
 describe('smoothStroke', () => {
     const circle = arc(12, 50, Math.PI / 6);
 

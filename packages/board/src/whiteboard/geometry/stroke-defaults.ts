@@ -60,6 +60,7 @@ export function penSmoothOptions(zoom: number): SmoothOptions {
     return {
         cornerAngle: PEN_CORNER_ANGLE,
         minSegment: PEN_SMOOTH_MIN_SEGMENT_PX / zoom,
+        gaussianMaxStep: PEN_SMOOTH_MIN_SEGMENT_PX / zoom,
         tolerance: PEN_SMOOTH_TOLERANCE_PX / zoom,
     };
 }

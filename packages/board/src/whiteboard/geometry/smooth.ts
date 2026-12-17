@@ -11,6 +11,11 @@ export interface SmoothOptions {
     /** Segments shorter than this (world units) are left straight. */
     minSegment: number;
     /**
+     * Filter non-corner samples when both steps fit this distance in
+     * world units. Omit to keep every sample.
+     */
+    gaussianMaxStep?: number;
+    /**
      * How far (world units) the line through the filled-in points may stray
      * from the curve. Must be positive.
      */
@@ -211,16 +216,67 @@ export function smoothSegment(
     }
 }
 
+// Normalized outer weight of a three-sample Gaussian with sigma = 1.
+const SIDE_WEIGHT = 1 / (2 + Math.exp(0.5));
+
+// Classify corners on the original samples, before their neighbours move.
+function knot(samples: PointPair[], i: number, options: SmoothOptions) {
+    const at = samples[i]!;
+    const prev = samples[i - 1];
+    const next = samples[i + 1];
+    if (!prev || !next || isCorner(prev, at, next, options.cornerAngle)) {
+        return { point: at, oneSided: true };
+    }
+    const maxStep = options.gaussianMaxStep;
+    if (
+        maxStep !== undefined &&
+        Math.hypot(at[0] - prev[0], at[1] - prev[1]) <= maxStep &&
+        Math.hypot(next[0] - at[0], next[1] - at[1]) <= maxStep
+    ) {
+        const point: PointPair = [
+            at[0] + SIDE_WEIGHT * (prev[0] - 2 * at[0] + next[0]),
+            at[1] + SIDE_WEIGHT * (prev[1] - 2 * at[1] + next[1]),
+        ];
+        return { point, oneSided: false };
+    }
+    return { point: at, oneSided: false };
+}
+
+// Append segments starting at index start. Only the first segment can
+// become permanent on this move; the rest belong to the live preview.
+function appendSegments(
+    samples: PointPair[],
+    options: SmoothOptions,
+    start: number,
+    points: PointPair[],
+    settleFirst: boolean
+): PointPair[] {
+    const offset = Math.max(0, start - 1);
+    const knots = [];
+    for (let i = offset; i < samples.length; i++) {
+        knots.push(knot(samples, i, options));
+    }
+    for (let i = start - offset; i + 1 < knots.length; i++) {
+        const from = knots[i]!;
+        const to = knots[i + 1]!;
+        const prev = from.oneSided ? null : knots[i - 1]!.point;
+        const next = to.oneSided ? null : knots[i + 2]!.point;
+        points.push(
+            ...smoothSegment(prev, from.point, to.point, next, options),
+            to.point
+        );
+        if (settleFirst) {
+            points = points.slice();
+            settleFirst = false;
+        }
+    }
+    return points;
+}
+
 /**
- * Every sample in order, with each segment's {@link smoothSegment} points
- * between, so the result passes through every sample.
- *
- * @remarks
- * Segment `j` (`samples[j]` to `samples[j + 1]`) uses `samples[j − 1]` and
- * `samples[j + 2]` as its neighbours, except at the stroke's ends and at
- * corners ({@link isCorner}), where that side is one-sided (`null`). A
- * corner therefore stays a sharp point, and each segment depends only on
- * the samples from `j − 1` to `j + 2`.
+ * Interpolate the samples with {@link smoothSegment}, optionally applying
+ * a three-point Gaussian to dense samples first. Endpoints and sharp turns
+ * stay fixed and use one-sided tangents.
  *
  * @group Whiteboard Geometry
  */
@@ -228,41 +284,17 @@ export function smoothStroke(
     samples: PointPair[],
     options: SmoothOptions
 ): PointPair[] {
-    const last = samples.length - 1;
-    const corner = samples.map(
-        (at, i) =>
-            i > 0 &&
-            i < last &&
-            isCorner(samples[i - 1]!, at, samples[i + 1]!, options.cornerAngle)
-    );
-    const points: PointPair[] = samples.slice(0, 1);
-    for (let j = 0; j < last; j++) {
-        const prev = j === 0 || corner[j] ? null : samples[j - 1]!;
-        const next = j + 1 === last || corner[j + 1] ? null : samples[j + 2]!;
-        const from = samples[j]!;
-        const to = samples[j + 1]!;
-        points.push(...smoothSegment(prev, from, to, next, options), to);
-    }
-    return points;
+    return appendSegments(samples, options, 0, samples.slice(0, 1), false);
 }
 
 /**
- * The smoothed stroke after the newest of `samples` arrived (the same as
- * `smoothStroke(samples, options)`), settling one more segment into
- * `settled`, so each new sample smooths two segments however long the
- * stroke is.
- *
- * Sample `n` decides the last unknowns of segment `n − 2`: its far
- * neighbour, and whether sample `n − 1` is a corner. That segment and
- * sample `n − 1` join `settled`; segment `n − 1` is drawn one-sided, with
- * what is known so far.
+ * Produce the same line as {@link smoothStroke} after one new sample.
+ * Segment j needs knots through j + 2. With filtering, that last knot
+ * needs sample j + 3, so the last two segments remain provisional.
  *
  * @param samples - The pointer samples so far, at least two
- * @param settled - The caller's settled points: create it as `[samples[0]]`
- * when the stroke starts. It is appended to, never rewritten
+ * @param settled - Initialize with [samples[0]] and reuse for this stroke.
  * @param options - How to smooth
- * @returns The smoothed stroke, starting with the contents of `settled`
- *
  * @group Whiteboard Geometry
  */
 export function extendSmoothStroke(
@@ -270,36 +302,9 @@ export function extendSmoothStroke(
     settled: PointPair[],
     options: SmoothOptions
 ): PointPair[] {
-    const n = samples.length - 1;
-    const newest = samples[n]!;
-    const previous = samples[n - 1]!;
-    if (n === 1) return [...settled, newest];
-    const older = samples[n - 2]!;
-    // Whether sample n − 1 is a corner, where the segments on both sides end
-    const corner = isCorner(older, previous, newest, options.cornerAngle);
-    // Whether segment n − 2 starts one-sided: at the stroke's start or a corner
-    const startsOneSided =
-        n === 2 ||
-        isCorner(samples[n - 3]!, older, previous, options.cornerAngle);
-    settled.push(
-        ...smoothSegment(
-            startsOneSided ? null : samples[n - 3]!,
-            older,
-            previous,
-            corner ? null : newest,
-            options
-        ),
-        previous
-    );
-    return [
-        ...settled,
-        ...smoothSegment(
-            corner ? null : older,
-            previous,
-            newest,
-            null,
-            options
-        ),
-        newest,
-    ];
+    const lookahead = options.gaussianMaxStep === undefined ? 2 : 3;
+    const start = samples.length - 1 - lookahead;
+    return start < 0
+        ? appendSegments(samples, options, 0, settled.slice(), false)
+        : appendSegments(samples, options, start, settled, true);
 }
