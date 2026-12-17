@@ -1,3 +1,14 @@
+## 0.25.0 (2026-12-17)
+
+### 🚀 Features
+
+- **board:** suppress dense pen jitter before stroke interpolation ([#489](https://github.com/kinnet-studio/ue-too/pull/489))
+
+### ❤️ Thank You
+
+- vee @niuee
+- Vincent Chang
+
 ## 0.24.0 (2026-12-15)
 
 ### 🚀 Features
