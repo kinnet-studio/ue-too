@@ -196,6 +196,8 @@ const zhTW = {
         '從下方選一個工具，或按它的字母鍵。空白鍵加拖曳或滑鼠中鍵拖曳可平移，滾輪縮放。畫好的內容會保存在這個瀏覽器裡。',
     'whiteboard.tools': '繪圖工具',
     'whiteboard.style': '樣式',
+    'whiteboard.smoothing.classic': '原版',
+    'whiteboard.smoothing.perfect-freehand': 'Perfect Draw',
     'whiteboard.eraserSize': '橡皮擦大小',
     'whiteboard.eraser.8': '小橡皮擦',
     'whiteboard.eraser.16': '中橡皮擦',

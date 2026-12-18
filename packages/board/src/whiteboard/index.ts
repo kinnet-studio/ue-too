@@ -22,6 +22,7 @@ export * from './geometry/bounds';
 export * from './geometry/hit-test';
 export * from './geometry/simplify';
 export * from './geometry/smooth';
+export type { PenSmoothing } from './geometry/rounded-pen';
 export * from './geometry/erase';
 export * from './geometry/stroke-defaults';
 

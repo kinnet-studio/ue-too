@@ -210,6 +210,8 @@ const en = {
         'Pick a tool below, or press its letter. Space + drag or a middle-drag pans, scroll zooms. Your drawing is kept in this browser.',
     'whiteboard.tools': 'Drawing tools',
     'whiteboard.style': 'Style',
+    'whiteboard.smoothing.classic': 'Classic',
+    'whiteboard.smoothing.perfect-freehand': 'Perfect Draw',
     'whiteboard.eraserSize': 'Eraser size',
     'whiteboard.eraser.8': 'Small eraser',
     'whiteboard.eraser.16': 'Medium eraser',

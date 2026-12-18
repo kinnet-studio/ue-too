@@ -87,6 +87,7 @@ const editor = new Editor({
     canvas,
     document: loadBoard(storage),
     initialTool: 'pen',
+    penSmoothing: 'classic',
 });
 const saver = saveBoard(editor.document, storage);
 window.addEventListener('pagehide', () => saver.flush());
@@ -189,6 +190,19 @@ const fillButtons = FILLS.map(fill =>
         () => editor.setStyle({ fill })
     )
 );
+const smoothingSeparator = document.createElement('span');
+smoothingSeparator.className = 'sep';
+panel.append(smoothingSeparator);
+const smoothingButtons = (['classic', 'perfect-freehand'] as const).map(
+    mode => {
+        const key = `whiteboard.smoothing.${mode}`;
+        const b = button(panel, '', key, () => editor.setPenSmoothing(mode));
+        b.className = 'smoothing';
+        b.dataset.i18n = key;
+        b.textContent = label(key);
+        return { mode, b };
+    }
+);
 const eraserButtons = ERASER_WIDTHS.map((width, i) =>
     button(
         panel,
@@ -220,6 +234,11 @@ function render(state: EditorState): void {
     panel.setAttribute('aria-label', label(panelKey));
     for (const b of [...colorButtons, ...sizeButtons]) b.hidden = erasing;
     colorSeparator.hidden = erasing;
+    smoothingSeparator.hidden = state.tool !== 'pen';
+    for (const { mode, b } of smoothingButtons) {
+        b.hidden = state.tool !== 'pen';
+        b.setAttribute('aria-pressed', String(state.penSmoothing === mode));
+    }
     ERASER_WIDTHS.forEach((width, i) => {
         eraserButtons[i]!.hidden = !erasing;
         eraserButtons[i]!.setAttribute(

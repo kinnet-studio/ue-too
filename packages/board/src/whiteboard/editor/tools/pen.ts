@@ -1,5 +1,10 @@
 import type { PenShape } from '../../document/types';
 import {
+    type PenSmoothing,
+    freehand,
+    roundJoins,
+} from '../../geometry/rounded-pen';
+import {
     type PointPair,
     roundPoints,
     simplifyPoints,
@@ -28,16 +33,16 @@ export type PenStates = 'IDLE' | 'DRAWING';
  * The pen: drag to draw a stroke; a tap leaves a dot. The pen stays picked.
  *
  * @remarks
- * Strokes are smoothed as they are drawn: the stored points follow a curve
- * through jitter-filtered samples, so a curve drawn quickly comes out round,
- * while a sample where the stroke turns sharply stays a sharp corner. The
- * newest segments bend with the samples so far and settle as more
- * samples arrive; nothing is reshaped when the pen lifts, so the finished
- * stroke is the one on screen (only simplified, within half a screen pixel).
+ * Both filters feed the same rounded centerline. Keep the classic
+ * filter's settled points separate so rounding is applied only once.
  *
  * @group Whiteboard Editor
  */
-export function createPenTool(context: ToolContext): ToolMachine<PenStates> {
+export function createPenTool(
+    context: ToolContext,
+    smoothing: () => PenSmoothing | undefined
+): ToolMachine<PenStates> {
+    let mode: PenSmoothing | undefined;
     let stroke: PenShape | null = null;
     // The pointer samples, relative to the stroke's x, y
     let samples: PointPair[] = [];
@@ -53,6 +58,7 @@ export function createPenTool(context: ToolContext): ToolMachine<PenStates> {
                     pointerDown: {
                         action: (ctx, p) => {
                             ctx.history.begin();
+                            mode = smoothing();
                             const start: PointPair = [0, 0];
                             samples = [start];
                             settled = [start];
@@ -82,26 +88,44 @@ export function createPenTool(context: ToolContext): ToolMachine<PenStates> {
                                 return;
                             }
                             samples.push([x, y]);
+                            const path =
+                                mode === 'perfect-freehand'
+                                    ? freehand(samples, zoom, false)
+                                    : extendSmoothStroke(
+                                          samples,
+                                          settled,
+                                          penSmoothOptions(zoom)
+                                      );
                             stroke = {
                                 ...stroke,
-                                points: extendSmoothStroke(
-                                    samples,
-                                    settled,
-                                    penSmoothOptions(zoom)
-                                ),
+                                points: mode ? roundJoins(path, zoom) : path,
                             };
                             ctx.doc.put(stroke);
                         },
                     },
                     pointerUp: {
-                        action: ctx => {
+                        action: (ctx, p) => {
                             if (!stroke) return;
+                            let points = stroke.points;
+                            if (mode === 'perfect-freehand') {
+                                const x = p.world.x - stroke.x;
+                                const y = p.world.y - stroke.y;
+                                const [lx, ly] = samples[samples.length - 1]!;
+                                if (x !== lx || y !== ly) samples.push([x, y]);
+                                points = roundJoins(
+                                    freehand(samples, ctx.zoom(), true),
+                                    ctx.zoom()
+                                );
+                            }
                             ctx.doc.put({
                                 ...stroke,
                                 points: roundPoints(
                                     simplifyPoints(
-                                        stroke.points,
-                                        PEN_SIMPLIFY_TOLERANCE_PX / ctx.zoom()
+                                        points,
+                                        (mode
+                                            ? 0.08
+                                            : PEN_SIMPLIFY_TOLERANCE_PX) /
+                                            ctx.zoom()
                                     )
                                 ),
                             });

@@ -13,6 +13,7 @@ const ALLOWED_PACKAGES = new Set([
     '@ue-too/board',
     '@ue-too/being',
     '@ue-too/math',
+    'perfect-freehand',
 ]);
 const SPECIFIER = /(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g;
 
@@ -63,7 +64,7 @@ const offendersOutside = outsideFiles.flatMap(file =>
 );
 
 describe('whiteboard import boundary', () => {
-    it('whiteboard files import only board, being, math and each other', () => {
+    it('whiteboard files import only allowed packages and each other', () => {
         expect(insideFiles.length).toBeGreaterThan(0);
         expect(offendersInside).toEqual([]);
     });
