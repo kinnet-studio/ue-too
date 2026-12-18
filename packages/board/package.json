@@ -43,7 +43,8 @@
     "module": "./src/index.ts",
     "dependencies": {
         "@ue-too/being": "workspace:*",
-        "@ue-too/math": "workspace:*"
+        "@ue-too/math": "workspace:*",
+        "perfect-freehand": "^1.2.3"
     },
     "repository": {
         "type": "git",

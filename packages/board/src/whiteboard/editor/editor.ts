@@ -13,6 +13,7 @@ import {
 import { shapeBounds } from '../geometry/bounds';
 import { type Box, boxContainsBox, boxesOverlap } from '../geometry/box';
 import { hitShape } from '../geometry/hit-test';
+import type { PenSmoothing } from '../geometry/rounded-pen';
 import {
     LINE_HEIGHT,
     NOTE_PADDING,
@@ -95,6 +96,8 @@ export interface EditorOptions {
     createPath?: () => Path2D;
     /** The eraser's diameter in screen pixels; {@link DEFAULT_ERASER_WIDTH} by default */
     eraserWidth?: number;
+    /** Round joins with this filter. Omit to preserve sharp corners. */
+    penSmoothing?: PenSmoothing;
 }
 
 /**
@@ -115,6 +118,7 @@ export interface EditorState {
     editingText: boolean;
     /** The eraser's diameter in screen pixels */
     eraserWidth: number;
+    penSmoothing?: PenSmoothing;
 }
 
 function pointNearBox(p: Point, box: Box, reach: number): boolean {
@@ -140,6 +144,7 @@ function sameState(a: EditorState, b: EditorState): boolean {
         a.canRedo === b.canRedo &&
         a.empty === b.empty &&
         a.editingText === b.editingText &&
+        a.penSmoothing === b.penSmoothing &&
         a.eraserWidth === b.eraserWidth &&
         a.selection.length === b.selection.length &&
         a.selection.every((id, i) => id === b.selection[i]) &&
@@ -190,6 +195,7 @@ export class Editor {
     private readonly _services: ToolServices;
     private readonly _env: TextEnv;
     private _style: ShapeStyle = { ...DEFAULT_STYLE };
+    private _penSmoothing: PenSmoothing | undefined;
     private _eraserWidth = DEFAULT_ERASER_WIDTH;
     private _theme: WhiteboardTheme;
     private _editingId: string | null = null;
@@ -212,6 +218,7 @@ export class Editor {
     constructor(options: EditorOptions) {
         this._board = options.board;
         this._canvas = options.canvas;
+        this._penSmoothing = options.penSmoothing;
         this.document = options.document ?? new WhiteboardDocument();
         this.history = new History(this.document);
         this._theme = { ...DEFAULT_THEME, ...options.theme };
@@ -420,6 +427,12 @@ export class Editor {
         this.emit();
     }
 
+    /** Applies to the next stroke. Existing geometry stays unchanged. */
+    setPenSmoothing(mode: PenSmoothing | undefined): void {
+        this._penSmoothing = mode;
+        this.emit();
+    }
+
     /** Removes every shape, as one undo step */
     clear(): void {
         this.cancelGesture();
@@ -538,6 +551,7 @@ export class Editor {
             empty: this.document.size === 0,
             editingText: this._editingId !== null,
             eraserWidth: this._eraserWidth,
+            penSmoothing: this._penSmoothing,
         };
     }
 
@@ -713,7 +727,7 @@ export class Editor {
             case 'line':
                 return createSegmentTool(context, name);
             case 'pen':
-                return createPenTool(context);
+                return createPenTool(context, () => this._penSmoothing);
             case 'eraser':
                 return createEraserTool(context);
             case 'text':
