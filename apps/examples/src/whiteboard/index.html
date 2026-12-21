@@ -129,6 +129,36 @@
                 border-radius: 2px;
                 background: currentColor;
             }
+            .slider {
+                flex: none;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                height: 38px;
+                padding: 0 6px 0 8px;
+                color: var(--c-text-1);
+            }
+            .slider-dot {
+                width: 16px;
+                height: 16px;
+                display: grid;
+                place-items: center;
+            }
+            .slider-dot span {
+                border-radius: 50%;
+                background: currentColor;
+            }
+            .slider input {
+                width: 112px;
+                margin: 0;
+                accent-color: var(--c-brand-1);
+            }
+            .slider output {
+                min-width: 3ch;
+                font-size: 12px;
+                font-variant-numeric: tabular-nums;
+                color: var(--c-text-2);
+            }
             .fill {
                 width: 14px;
                 height: 14px;

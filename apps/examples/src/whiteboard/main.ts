@@ -9,6 +9,7 @@ import {
     type ShapeSize,
     TOOL_NAMES,
     type ToolName,
+    strokeWidth,
 } from '@ue-too/board/whiteboard';
 
 import { t } from '../i18n';
@@ -45,9 +46,12 @@ const SHORTCUTS: Record<ToolName, string> = {
     eraser: 'E',
 };
 const SIZES: ShapeSize[] = ['s', 'm', 'l'];
-// Screen-px eraser diameters, drawn as dots of these diameters (px)
-const ERASER_WIDTHS = [8, 16, 32];
-const ERASER_DOTS = [4, 7, 10];
+// Slider ranges: the pen's stroke width in world units, the eraser's diameter
+// in screen pixels
+const PEN_WIDTHS = { min: 1, max: 16, step: 0.5 };
+const ERASER_WIDTHS = { min: 4, max: 64, step: 1 };
+// The dot beside a slider grows with its value, up to this diameter (px)
+const DOT_MAX = 16;
 const FILLS: ShapeFill[] = ['none', 'hachure', 'solid'];
 const DRAWING_TOOLS = new Set<ToolName>([
     'rect',
@@ -120,6 +124,55 @@ function button(
     return b;
 }
 
+type Range = typeof PEN_WIDTHS;
+
+interface Slider {
+    root: HTMLElement;
+    input: HTMLInputElement;
+    /** Shows a value without sending it back to the editor */
+    show(value: number): void;
+}
+
+// A range input with a dot that grows with its value, and the value as text
+function slider(
+    parent: HTMLElement,
+    labelKey: string,
+    range: Range,
+    onInput: (value: number) => void
+): Slider {
+    const root = document.createElement('div');
+    root.className = 'slider';
+    const dotBox = document.createElement('span');
+    dotBox.className = 'slider-dot';
+    dotBox.setAttribute('aria-hidden', 'true');
+    const dot = document.createElement('span');
+    dotBox.append(dot);
+    const input = document.createElement('input');
+    input.type = 'range';
+    input.min = String(range.min);
+    input.max = String(range.max);
+    input.step = String(range.step);
+    input.dataset.i18nAriaLabel = labelKey;
+    input.setAttribute('aria-label', label(labelKey));
+    const output = document.createElement('output');
+    output.setAttribute('aria-hidden', 'true');
+    input.addEventListener('input', () => onInput(Number(input.value)));
+    root.append(dotBox, input, output);
+    parent.append(root);
+    return {
+        root,
+        input,
+        show(value) {
+            input.value = String(value);
+            const along = (value - range.min) / (range.max - range.min);
+            const size = `${Math.round(3 + along * (DOT_MAX - 3))}px`;
+            dot.style.width = size;
+            dot.style.height = size;
+            output.textContent = String(Number(input.value));
+        },
+    };
+}
+
 const separator = (parent: HTMLElement) => {
     const s = document.createElement('span');
     s.className = 'sep';
@@ -179,6 +232,33 @@ const sizeButtons = SIZES.map((size, i) =>
         () => editor.setStyle({ size })
     )
 );
+// Dragging the slider over selected strokes restyles them as one undo step: it
+// opens at the first change and closes when the slider is let go
+let restyling = false;
+function stopRestyling(): void {
+    if (!restyling) return;
+    restyling = false;
+    editor.history.end();
+}
+const penSlider = slider(panel, 'whiteboard.strokeWidth', PEN_WIDTHS, width => {
+    if (!restyling && editor.getState().selection.length > 0) {
+        restyling = true;
+        editor.history.begin();
+    }
+    editor.setStyle({ width });
+});
+penSlider.input.addEventListener('change', stopRestyling);
+penSlider.input.addEventListener('blur', stopRestyling);
+// A slider let go with the pointer gives up focus, so tool letters reach the
+// editor again; one used from the keyboard keeps it. A drag that ends where
+// it started fires no change event, so this closes the restyling step too.
+window.addEventListener('pointerup', () => {
+    stopRestyling();
+    const active = document.activeElement;
+    if (active instanceof HTMLInputElement && active.closest('.slider')) {
+        active.blur();
+    }
+});
 const fillSeparator = document.createElement('span');
 fillSeparator.className = 'sep';
 panel.append(fillSeparator);
@@ -203,13 +283,11 @@ const smoothingButtons = (['classic', 'perfect-freehand'] as const).map(
         return { mode, b };
     }
 );
-const eraserButtons = ERASER_WIDTHS.map((width, i) =>
-    button(
-        panel,
-        `<span class="size" style="width:${ERASER_DOTS[i]}px;height:${ERASER_DOTS[i]}px;border-radius:50%"></span>`,
-        `whiteboard.eraser.${width}`,
-        () => editor.setEraserWidth(width)
-    )
+const eraserSlider = slider(
+    panel,
+    'whiteboard.eraserSize',
+    ERASER_WIDTHS,
+    width => editor.setEraserWidth(width)
 );
 const deleteSeparator = document.createElement('span');
 deleteSeparator.className = 'sep';
@@ -226,26 +304,27 @@ function render(state: EditorState): void {
     clear.disabled = state.empty;
     const erasing = state.tool === 'eraser';
     const selected = state.selection.length > 0;
+    // Pen strokes take a width from the slider; other shapes a size
+    const penOnly = selected
+        ? state.selection.every(id => editor.document.get(id)?.type === 'pen')
+        : state.tool === 'pen';
     const editing = selected || DRAWING_TOOLS.has(state.tool);
     panel.hidden = !(editing || erasing);
     // Erasing swaps the style options for the eraser's size
     const panelKey = erasing ? 'whiteboard.eraserSize' : 'whiteboard.style';
     panel.dataset.i18nAriaLabel = panelKey;
     panel.setAttribute('aria-label', label(panelKey));
-    for (const b of [...colorButtons, ...sizeButtons]) b.hidden = erasing;
+    for (const b of colorButtons) b.hidden = erasing;
+    for (const b of sizeButtons) b.hidden = erasing || penOnly;
     colorSeparator.hidden = erasing;
+    penSlider.root.hidden = erasing || !penOnly;
+    eraserSlider.root.hidden = !erasing;
+    eraserSlider.show(state.eraserWidth);
     smoothingSeparator.hidden = state.tool !== 'pen';
     for (const { mode, b } of smoothingButtons) {
         b.hidden = state.tool !== 'pen';
         b.setAttribute('aria-pressed', String(state.penSmoothing === mode));
     }
-    ERASER_WIDTHS.forEach((width, i) => {
-        eraserButtons[i]!.hidden = !erasing;
-        eraserButtons[i]!.setAttribute(
-            'aria-pressed',
-            String(state.eraserWidth === width)
-        );
-    });
     deleteSeparator.hidden = erasing || !selected;
     deleteButton.hidden = erasing || !selected;
     // With shapes selected, show what they share; otherwise the next shape's style
@@ -262,7 +341,16 @@ function render(state: EditorState): void {
             String(shared.size === size)
         )
     );
-    const fillable = !erasing && (FILLED_TOOLS.has(state.tool) || selected);
+    // Strokes of different widths show the width the next stroke gets
+    penSlider.show(state.selectionStyle?.width ?? strokeWidth(state.style));
+    // Fills only mean something on rectangles and ellipses
+    const fillable =
+        !erasing &&
+        (FILLED_TOOLS.has(state.tool) ||
+            state.selection.some(id => {
+                const type = editor.document.get(id)?.type;
+                return type !== undefined && FILLED_TOOLS.has(type);
+            }));
     fillSeparator.hidden = !fillable;
     FILLS.forEach((fill, i) => {
         fillButtons[i]!.hidden = !fillable;
