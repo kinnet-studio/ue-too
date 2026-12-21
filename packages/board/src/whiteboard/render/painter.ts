@@ -1,4 +1,4 @@
-import { FONT_SIZE, STROKE_WIDTH, type Shape } from '../document/types';
+import { FONT_SIZE, type Shape, strokeWidth } from '../document/types';
 import {
     LINE_HEIGHT,
     NOTE_PADDING,
@@ -86,7 +86,7 @@ export class ShapePainter {
         options: PaintOptions = {}
     ): void {
         const color = theme.colors[shape.style.color];
-        const width = STROKE_WIDTH[shape.style.size];
+        const width = strokeWidth(shape.style);
         ctx.save();
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';

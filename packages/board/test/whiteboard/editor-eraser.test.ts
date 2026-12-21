@@ -30,6 +30,9 @@ function eraserOn(shapes: Shape[], options: Partial<EditorOptions> = {}) {
     });
 }
 
+// A medium stroke, 2.5 wide. The eraser cuts it where it touches ink: half
+// that width past the eraser's edge, so 8 + 1.25 = 9.25 from the default
+// eraser's centre.
 const stroke = () =>
     pen('p', {
         x: 0,
@@ -76,11 +79,11 @@ describe('the eraser', () => {
         expect(twice).toHaveLength(3);
         expect(twice[0]).toEqual(once[0]);
         expectPoints(twice[1]!.points, [
-            [48, 0],
-            [72, 0],
+            [49.25, 0],
+            [70.75, 0],
         ]);
         expectPoints(twice[2]!.points, [
-            [88, 0],
+            [89.25, 0],
             [120, 0],
         ]);
         editor.undo();
@@ -100,10 +103,10 @@ describe('the eraser', () => {
         expect(first!.id).toBe('p');
         expectPoints(first!.points, [
             [0, 0],
-            [92, 0],
+            [90.75, 0],
         ]);
         expectPoints(second!.points, [
-            [108, 0],
+            [109.25, 0],
             [200, 0],
         ]);
         expect(editor.tool).toBe('eraser');
@@ -126,7 +129,7 @@ describe('the eraser', () => {
         expect(only!.id).toBe('p');
         expectPoints(only!.points, [
             [0, 0],
-            [187, 0],
+            [185.75, 0],
         ]);
     });
 
@@ -142,14 +145,14 @@ describe('the eraser', () => {
         expect(pieces).toHaveLength(3);
         expectPoints(pieces[0]!.points, [
             [0, 0],
-            [42, 0],
+            [40.75, 0],
         ]);
         expectPoints(pieces[1]!.points, [
-            [58, 0],
-            [142, 0],
+            [59.25, 0],
+            [140.75, 0],
         ]);
         expectPoints(pieces[2]!.points, [
-            [158, 0],
+            [159.25, 0],
             [200, 0],
         ]);
         editor.undo();
@@ -166,10 +169,10 @@ describe('the eraser', () => {
         expect(pens(editor)).toHaveLength(2);
         expectPoints(first!.points, [
             [0, 0],
-            [92, 0],
+            [90.75, 0],
         ]);
         expectPoints(second!.points, [
-            [108, 0],
+            [109.25, 0],
             [200, 0],
         ]);
     });
@@ -271,10 +274,10 @@ describe('the eraser', () => {
         expect(pens(editor)).toHaveLength(2);
         expectPoints(first!.points, [
             [0, 0],
-            [80, 0],
+            [78.75, 0],
         ]);
         expectPoints(second!.points, [
-            [120, 0],
+            [121.25, 0],
             [200, 0],
         ]);
     });
@@ -296,19 +299,20 @@ describe('the eraser', () => {
         drag(editor, { x: 100, y: 0 }, { x: 100, y: 100 });
         const [first, second] = pens(editor);
         expect(pens(editor)).toHaveLength(2);
-        // 16 screen px across at zoom 2 is 8 world units: 4 each side
+        // 16 screen px across at zoom 2 is 8 world units: 4 each side, and
+        // the stroke's half width (1.25 world units) on top
         const gap = second!.points[0]![0] - first!.points[1]![0];
-        expect(gap).toBeCloseTo(8, 2);
-        expect(first!.points[1]![0]).toBeCloseTo(46, 2);
+        expect(gap).toBeCloseTo(10.5, 2);
+        expect(first!.points[1]![0]).toBeCloseTo(44.75, 2);
     });
 
     it('scrubbing over a cut adds no pieces or points', () => {
         const { editor } = eraserOn([stroke()]);
         // A slanted band: its edges cross the stroke off the 0.01 grid
-        // (x 91.648 and 108.352), so the rounded cut ends (91.65, 108.35) sit
+        // (x 90.288 and 109.712), so the rounded cut ends (90.29, 109.71) sit
         // a hair inside it and every pass re-cuts them
-        const top = { x: 85, y: 0 };
-        const bottom = { x: 115, y: 100 };
+        const top = { x: 84, y: 0 };
+        const bottom = { x: 116, y: 100 };
         drag(editor, top, bottom);
         const afterFirst = pens(editor).map(shape => shape.points);
         expect(afterFirst).toHaveLength(2);

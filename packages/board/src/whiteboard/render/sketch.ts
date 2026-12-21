@@ -1,9 +1,4 @@
-import {
-    type NoteShape,
-    STROKE_WIDTH,
-    type Shape,
-    type ShapeSize,
-} from '../document/types';
+import { type NoteShape, type Shape, strokeWidth } from '../document/types';
 import type { Box } from '../geometry/box';
 import { seededRandom } from './random';
 
@@ -202,12 +197,12 @@ function clipToEllipse(a: Pair, b: Pair, box: Box): [Pair, Pair] | null {
 // Parallel strokes across the shape, each clipped to it
 function hachure(
     box: Box,
-    size: ShapeSize,
+    width: number,
     clip: (a: Pair, b: Pair, box: Box) => [Pair, Pair] | null,
     rnd: Random
 ): PathOp[] {
     const ops: PathOp[] = [];
-    const gap = 4 + 2 * STROKE_WIDTH[size];
+    const gap = 4 + 2 * width;
     const dx = Math.cos(HACHURE_ANGLE);
     const dy = Math.sin(HACHURE_ANGLE);
     const cx = box.x + box.w / 2;
@@ -281,7 +276,7 @@ export function sketchShape(shape: Shape): SketchPart[] {
                     role: 'hachure',
                     ops: hachure(
                         box,
-                        shape.style.size,
+                        strokeWidth(shape.style),
                         isRect ? clipToBox : clipToEllipse,
                         rnd
                     ),

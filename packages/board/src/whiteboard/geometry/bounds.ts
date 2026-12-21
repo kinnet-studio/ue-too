@@ -1,4 +1,4 @@
-import { FONT_SIZE, STROKE_WIDTH, type Shape } from '../document/types';
+import { FONT_SIZE, type Shape, strokeWidth } from '../document/types';
 import type { Box } from './box';
 import { LINE_HEIGHT, type TextEnv, textFont, textLines } from './text';
 
@@ -39,7 +39,7 @@ function pointsBox(
  * @group Whiteboard Geometry
  */
 export function shapeBounds(shape: Shape, env: TextEnv): Box {
-    const half = STROKE_WIDTH[shape.style.size] / 2;
+    const half = strokeWidth(shape.style) / 2;
     switch (shape.type) {
         case 'rect':
         case 'ellipse':

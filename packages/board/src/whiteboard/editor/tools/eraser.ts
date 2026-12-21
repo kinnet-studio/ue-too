@@ -2,7 +2,7 @@ import type { Point } from '@ue-too/math';
 
 import { indexBetween } from '../../document/fractional-index';
 import { createId } from '../../document/ids';
-import type { PenShape, Shape } from '../../document/types';
+import { type PenShape, type Shape, strokeWidth } from '../../document/types';
 import { type Capsule, capsuleBox, cutPolyline } from '../../geometry/erase';
 import { type PointPair, roundPoints } from '../../geometry/simplify';
 import { ERASER_MIN_PIECE_PX } from '../../geometry/stroke-defaults';
@@ -55,11 +55,13 @@ function eraseAlong(context: ToolContext, from: Point, to: Point): void {
     const all = context.doc.all();
     context.doc.transact(() => {
         for (const stroke of strokes) {
-            // Points are relative to the stroke's x, y: cut in that frame
+            // Points are relative to the stroke's x, y: cut in that frame. The
+            // band reaches half the stroke's width further, so it cuts where
+            // it touches ink and the round ends left behind stop at its edge.
             const capsule: Capsule = {
                 from: { x: from.x - stroke.x, y: from.y - stroke.y },
                 to: { x: to.x - stroke.x, y: to.y - stroke.y },
-                radius,
+                radius: radius + strokeWidth(stroke.style) / 2,
             };
             const runs = cutPolyline(stroke.points, capsule, minLength);
             if (runs === null) continue;
