@@ -47,6 +47,9 @@ const isObject = (value: unknown): value is Fields =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
 const isNumber = (value: unknown): value is number =>
     typeof value === 'number' && Number.isFinite(value);
+// A style's own stroke width is optional; when set it must be drawable
+const isWidth = (value: unknown): boolean =>
+    value === undefined || (isNumber(value) && value > 0);
 const isPair = (value: unknown): boolean =>
     Array.isArray(value) &&
     value.length === 2 &&
@@ -86,6 +89,7 @@ export function isShape(value: unknown): value is Shape {
         COLORS.has(style.color as string) &&
         SIZES.has(style.size as string) &&
         FILLS.has(style.fill as string) &&
+        isWidth(style.width) &&
         fields(value)
     );
 }

@@ -1,6 +1,6 @@
 import type { Point } from '@ue-too/math';
 
-import { STROKE_WIDTH, type Shape } from '../document/types';
+import { type Shape, strokeWidth } from '../document/types';
 import { shapeBounds } from './bounds';
 import { type Box, boxContainsBox } from './box';
 import type { TextEnv } from './text';
@@ -81,7 +81,7 @@ export function hitShape(
     tolerance: number,
     env: TextEnv
 ): boolean {
-    const reach = tolerance + STROKE_WIDTH[shape.style.size] / 2;
+    const reach = tolerance + strokeWidth(shape.style) / 2;
     switch (shape.type) {
         case 'rect': {
             const box = { x: shape.x, y: shape.y, w: shape.w, h: shape.h };

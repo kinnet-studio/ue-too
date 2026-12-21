@@ -9,6 +9,7 @@ import {
     FONT_SIZE,
     type Shape,
     type ShapeStyle,
+    strokeWidth,
 } from '../document/types';
 import { shapeBounds } from '../geometry/bounds';
 import { type Box, boxContainsBox, boxesOverlap } from '../geometry/box';
@@ -108,9 +109,16 @@ export interface EditorOptions {
 export interface EditorState {
     tool: ToolName;
     selection: readonly string[];
-    /** The style the next shape gets */
+    /**
+     * The style the next shape gets. Its `width`, when set, goes to new pen
+     * strokes only; other new shapes draw at their size's width.
+     */
     style: ShapeStyle;
-    /** The style values every selected shape shares, or null with nothing selected */
+    /**
+     * The style values every selected shape shares, or null with nothing
+     * selected. Its `width` is the stroke width they share, counting the
+     * size's width for a shape that sets none (see `strokeWidth`).
+     */
     selectionStyle: Partial<ShapeStyle> | null;
     canUndo: boolean;
     canRedo: boolean;
@@ -119,6 +127,34 @@ export interface EditorState {
     /** The eraser's diameter in screen pixels */
     eraserWidth: number;
     penSmoothing?: PenSmoothing;
+}
+
+// A width that can't be drawn is dropped, so it never reaches a record
+function drawableStyle(style: Partial<ShapeStyle>): Partial<ShapeStyle> {
+    const width = style.width;
+    if (width === undefined || (Number.isFinite(width) && width > 0)) {
+        return style;
+    }
+    const { width: _dropped, ...rest } = style;
+    return rest;
+}
+
+// `change` laid over `base`. A width of undefined takes the base's own width
+// away, and so does a size given without a width when `sizeReplacesWidth`.
+function restyle(
+    base: ShapeStyle,
+    change: Partial<ShapeStyle>,
+    sizeReplacesWidth: boolean
+): ShapeStyle {
+    const style = { ...base, ...change };
+    const sizeOnly = change.size !== undefined && !('width' in change);
+    if (
+        ('width' in change && change.width === undefined) ||
+        (sizeReplacesWidth && sizeOnly)
+    ) {
+        delete style.width;
+    }
+    return style;
 }
 
 function pointNearBox(p: Point, box: Box, reach: number): boolean {
@@ -401,16 +437,26 @@ export class Editor {
 
     /**
      * Sets the style the next shape gets, and restyles the selected shapes
-     * (as one undo step)
+     * (as one undo step).
+     *
+     * @remarks
+     * A `width` sets the stroke width in world units: new pen strokes take it,
+     * other new shapes keep drawing at their size's width. Pass
+     * `width: undefined` to go back to the size's width. A width that isn't a
+     * positive, finite number is ignored. Picking a `size` without a `width`
+     * takes a selected shape's own width away, so it draws at that size; the
+     * pen keeps its width for the next stroke.
      */
     setStyle(style: Partial<ShapeStyle>): void {
-        this._style = { ...this._style, ...style };
+        const change = drawableStyle(style);
+        if (Object.keys(change).length === 0) return;
+        this._style = restyle(this._style, change, false);
         const selected = this.selectedShapes();
         if (selected.length > 0) {
             this.document.put(
                 selected.map(shape => ({
                     ...shape,
-                    style: { ...shape.style, ...style },
+                    style: restyle(shape.style, change, true),
                 }))
             );
         }
@@ -529,6 +575,10 @@ export class Editor {
             if (shapes.every(shape => shape.style[key] === value)) {
                 (shared as Record<string, unknown>)[key] = value;
             }
+        }
+        const width = strokeWidth(shapes[0]!.style);
+        if (shapes.every(shape => strokeWidth(shape.style) === width)) {
+            shared.width = width;
         }
         return shared;
     }

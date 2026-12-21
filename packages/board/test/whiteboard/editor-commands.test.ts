@@ -67,6 +67,7 @@ describe('editor commands', () => {
         expect(editor.getState().selectionStyle).toEqual({
             size: 'm',
             fill: 'none',
+            width: 2.5,
         });
     });
 

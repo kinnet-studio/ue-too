@@ -44,6 +44,12 @@ export interface ShapeStyle {
     color: ColorName;
     size: ShapeSize;
     fill: ShapeFill;
+    /**
+     * Stroke width in world units, in place of the one `size` gives (see
+     * {@link strokeWidth}). Leave it out to draw at the size's width. A
+     * positive, finite number.
+     */
+    width?: number;
 }
 
 /**
@@ -206,6 +212,19 @@ export const STROKE_WIDTH: Record<ShapeSize, number> = {
     m: 2.5,
     l: 4.5,
 };
+
+/**
+ * The width a style strokes at, in world units: its own `width`, or else the
+ * width its size gives ({@link STROKE_WIDTH}).
+ *
+ * @param style - A shape's style
+ * @returns The stroke width in world units
+ *
+ * @group Whiteboard Document
+ */
+export function strokeWidth(style: ShapeStyle): number {
+    return style.width ?? STROKE_WIDTH[style.size];
+}
 
 /**
  * Font size for each size, in world units.

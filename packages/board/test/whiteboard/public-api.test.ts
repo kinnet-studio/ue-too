@@ -10,6 +10,7 @@ const PUBLIC = [
     'COLOR_NAMES',
     'DEFAULT_STYLE',
     'STROKE_WIDTH',
+    'strokeWidth',
     'FONT_SIZE',
     'NOTE_SIZE',
     'createId',
