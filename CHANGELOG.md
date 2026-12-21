@@ -1,3 +1,16 @@
+## 0.26.0 (2026-12-21)
+
+### 🚀 Features
+
+- **board:** add Classic and Perfect Draw smoothing to the whiteboard pen ([#490](https://github.com/kinnet-studio/ue-too/pull/490))
+- **board:** stroke width and eraser size sliders for the whiteboard ([#491](https://github.com/kinnet-studio/ue-too/pull/491))
+
+### ❤️ Thank You
+
+- Claude
+- Claude Opus 5.5
+- vee @niuee
+
 ## 0.25.0 (2026-12-17)
 
 ### 🚀 Features
