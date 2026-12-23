@@ -481,5 +481,28 @@ describe('camera rig', () => {
             expect(rig.camera.position.x).toBeCloseTo(30, 6);
             expect(rig.camera.position.y).toBeCloseTo(-20, 6);
         });
+
+        it('stays put when the turned view no longer fits its boundaries', () => {
+            const rig = createDefaultCameraRig(
+                new DefaultBoardCamera({
+                    viewPortWidth: 600,
+                    viewPortHeight: 500,
+                })
+            );
+            rig.camera.boundaries = {
+                min: { x: -300, y: -300 },
+                max: { x: 300, y: 300 },
+            };
+            // At 45 degrees the view is 778 wide and high; the limits are 600
+            rig.camera.setRotation(Math.PI / 4);
+            for (let i = 0; i < 4; i++) {
+                rig.rotateByAt(i % 2 ? 0.01 : -0.01, anchor);
+                expect(rig.camera.position.x).toBeCloseTo(0, 6);
+                expect(rig.camera.position.y).toBeCloseTo(0, 6);
+                rig.panByViewPort({ x: 5, y: 5 });
+                expect(rig.camera.position.x).toBeCloseTo(0, 6);
+                expect(rig.camera.position.y).toBeCloseTo(0, 6);
+            }
+        });
     });
 });
