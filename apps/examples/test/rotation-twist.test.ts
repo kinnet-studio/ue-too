@@ -135,4 +135,51 @@ describe('two-finger twist', () => {
         machine.happens('touchstart', { points: [second] });
         expect(rotation(fingers(16))).toBeUndefined();
     });
+
+    describe('when fingers move between touches', () => {
+        const away = { x: 250, y: 320 };
+
+        it('a finger that slid alone does not jump or turn the content', () => {
+            const { machine, outputs, rotation } = setup();
+            rotation(fingers(11));
+            machine.happens('touchend', { points: [fingers(11)[1]] });
+            const [first, second] = fingers(60, away);
+            machine.happens('touchmove', { points: [first] });
+            machine.happens('touchstart', { points: [second] });
+
+            expect(outputs(fingers(60, away))).toEqual([
+                { type: 'pan', delta: { x: 0, y: 0 } },
+            ]);
+            expect(rotation(fingers(65, away))).toBeUndefined();
+            expect(machine.currentState).toBe('IN_PROGRESS');
+        });
+
+        it('turning with three fingers down does not use up the dead zone', () => {
+            const { machine, rotation } = setup();
+            const third = { ident: 2, x: 10, y: 10 };
+            machine.happens('touchstart', { points: [third] });
+            machine.happens('touchmove', { points: [...fingers(40), third] });
+            machine.happens('touchend', { points: [third] });
+            expect(rotation(fingers(43))).toBeUndefined();
+            expect(rotation(fingers(46))).toBeUndefined();
+        });
+
+        it('swapping a finger mid-twist hands over to the new pair', () => {
+            const { machine, outputs, rotation } = setup();
+            rotation(fingers(11));
+            // The third finger lands where the first one is, then takes over
+            const swapped = (degrees: number) => {
+                const [first, second] = fingers(degrees);
+                return [second, { ...first, ident: 2 }];
+            };
+            machine.happens('touchstart', { points: [swapped(11)[1]] });
+            machine.happens('touchend', { points: [fingers(11)[0]] });
+
+            expect(outputs(swapped(11))).toEqual([
+                { type: 'pan', delta: { x: 0, y: 0 } },
+            ]);
+            expect(rotation(swapped(22))).toBeUndefined();
+            expect(rotation(swapped(25))).toBeCloseTo(-3, 6);
+        });
+    });
 });

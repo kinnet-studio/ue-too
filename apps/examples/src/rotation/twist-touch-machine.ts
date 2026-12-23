@@ -43,10 +43,12 @@ function fingersTurned(
     if (previousA === undefined || previousB === undefined) {
         return 0;
     }
+    const currentA = points.find(point => point.ident === previousA.ident)!;
+    const currentB = points.find(point => point.ident === previousB.ident)!;
     // angleSpan takes the short way round, so crossing ±180° is no jump
     return angleSpan(
         direction(previousA, previousB),
-        direction(points[0], points[1])
+        direction(currentA, currentB)
     );
 }
 
@@ -78,9 +80,19 @@ export function createTwistTouchInputStateMachine(context: TouchContext) {
         TwistTouchOutputs
     >();
 
+    // The stock machine only follows fingers while exactly two are down. Keep
+    // following them at other times too: a stale position would show up as a
+    // jump, or as a twist nobody made, once two fingers are down again.
+    const addFingers = {
+        action: (ctx: TouchContext, payload: TouchEventPayload) =>
+            ctx.addTouchPoints(payload.points),
+        defaultTargetState: 'IDLE',
+    } as const;
+
     const watchForTwist = (state: PendingState | InProgressState) =>
         extend(state, {
             eventReactions: inherited => ({
+                touchstart: addFingers,
                 touchmove: {
                     ...inherited.touchmove!,
                     action: (ctx, payload, machine) => {
@@ -108,7 +120,15 @@ export function createTwistTouchInputStateMachine(context: TouchContext) {
         TwistTouchOutputs
     >(
         {
-            IDLE: extend(new IdleState(), {}),
+            IDLE: extend(new IdleState(), {
+                eventReactions: {
+                    touchmove: {
+                        action: (ctx, payload) =>
+                            ctx.updateTouchPoints(payload.points),
+                        defaultTargetState: 'IDLE',
+                    },
+                },
+            }),
             PENDING: extend(watchForTwist(new PendingState()), {
                 uponEnter: () => {
                     turned = 0;
@@ -117,6 +137,7 @@ export function createTwistTouchInputStateMachine(context: TouchContext) {
             IN_PROGRESS: watchForTwist(new InProgressState()),
             TWISTING: extend(new InProgressState(), {
                 eventReactions: {
+                    touchstart: addFingers,
                     touchmove: {
                         action: (ctx, payload) => {
                             const angle = fingersTurned(ctx, payload);
