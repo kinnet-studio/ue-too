@@ -429,6 +429,9 @@ export function halfTranslationHeightOf(
  * 3. Finds the maximum displacement needed across all corners
  * 4. Adjusts camera position by that displacement
  *
+ * On an axis where the viewport is bigger than the boundaries, which can happen
+ * when the camera rotates, it centers the camera between them.
+ *
  * Use this for "edge-stop" behavior where viewport cannot scroll past boundaries.
  * For "center-stop" behavior, use {@link clampPoint} instead.
  *
@@ -535,5 +538,23 @@ export function clampPointEntireViewPort(
             delta.y = diff.y;
         }
     });
-    return PointCal.addVector(point, delta);
+    const clamped = PointCal.addVector(point, delta);
+    // Where the viewport is bigger than the boundaries, moving one corner in
+    // moves the opposite one out, and the next clamp would move it back again
+    const corners = [
+        topLeftCorner,
+        topRightCorner,
+        bottomLeftCorner,
+        bottomRightCorner,
+    ];
+    for (const axis of ['x', 'y'] as const) {
+        const min = boundaries.min?.[axis];
+        const max = boundaries.max?.[axis];
+        if (min === undefined || max === undefined) continue;
+        const along = corners.map(corner => corner[axis]);
+        if (Math.max(...along) - Math.min(...along) > max - min) {
+            clamped[axis] = (min + max) / 2;
+        }
+    }
+    return clamped;
 }

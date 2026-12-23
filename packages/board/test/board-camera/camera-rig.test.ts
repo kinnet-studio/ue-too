@@ -437,4 +437,72 @@ describe('camera rig', () => {
             );
         });
     });
+
+    describe('rotateByAt', () => {
+        const anchor = { x: 120, y: -80 };
+
+        function turnedRig() {
+            const rig = createDefaultCameraRig(new DefaultBoardCamera());
+            rig.camera.setZoomLevel(2);
+            rig.camera.setRotation(0.7);
+            rig.camera.setPosition({ x: 30, y: -20 });
+            return rig;
+        }
+
+        it('keeps the world point under the anchor', () => {
+            const rig = turnedRig();
+            const before = rig.camera.convertFromViewPort2WorldSpace(anchor);
+            rig.rotateByAt(-0.4, anchor);
+            const after = rig.camera.convertFromViewPort2WorldSpace(anchor);
+            expect(rig.camera.rotation).toBeCloseTo(0.3, 6);
+            expect(after.x).toBeCloseTo(before.x, 6);
+            expect(after.y).toBeCloseTo(before.y, 6);
+        });
+
+        it('does not slide the view at a rotation limit', () => {
+            const rig = turnedRig();
+            rig.camera.rotationBoundaries = {
+                start: 0,
+                end: 0.7,
+                ccw: true,
+                startAsTieBreaker: false,
+            };
+            rig.rotateByAt(0.3, anchor);
+            expect(rig.camera.rotation).toBeCloseTo(0.7, 6);
+            expect(rig.camera.position.x).toBeCloseTo(30, 6);
+            expect(rig.camera.position.y).toBeCloseTo(-20, 6);
+        });
+
+        it('does nothing when rotation is restricted', () => {
+            const rig = turnedRig();
+            rig.configure({ restrictRotation: true });
+            rig.rotateByAt(0.3, anchor);
+            expect(rig.camera.rotation).toBeCloseTo(0.7, 6);
+            expect(rig.camera.position.x).toBeCloseTo(30, 6);
+            expect(rig.camera.position.y).toBeCloseTo(-20, 6);
+        });
+
+        it('stays put when the turned view no longer fits its boundaries', () => {
+            const rig = createDefaultCameraRig(
+                new DefaultBoardCamera({
+                    viewPortWidth: 600,
+                    viewPortHeight: 500,
+                })
+            );
+            rig.camera.boundaries = {
+                min: { x: -300, y: -300 },
+                max: { x: 300, y: 300 },
+            };
+            // At 45 degrees the view is 778 wide and high; the limits are 600
+            rig.camera.setRotation(Math.PI / 4);
+            for (let i = 0; i < 4; i++) {
+                rig.rotateByAt(i % 2 ? 0.01 : -0.01, anchor);
+                expect(rig.camera.position.x).toBeCloseTo(0, 6);
+                expect(rig.camera.position.y).toBeCloseTo(0, 6);
+                rig.panByViewPort({ x: 5, y: 5 });
+                expect(rig.camera.position.x).toBeCloseTo(0, 6);
+                expect(rig.camera.position.y).toBeCloseTo(0, 6);
+            }
+        });
+    });
 });

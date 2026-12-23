@@ -13,6 +13,7 @@ const zhTW = {
     'nav.attach-detach': '掛載 / 卸載',
     'nav.ruler': '尺規',
     'nav.navigation': '導覽',
+    'nav.rotation': '旋轉',
     'nav.pixi': 'Pixi 整合',
     'nav.konva': 'Konva 整合',
     'nav.fabric': 'Fabric 整合',
@@ -34,6 +35,9 @@ const zhTW = {
     'card.ruler.desc': '尺規覆蓋層與測量工具。展示如何新增測量與格線覆蓋層。',
     'card.navigation.title': '使用鍵盤控制鏡頭範例',
     'card.navigation.desc': '展示如何使用鍵盤控制鏡頭。',
+    'card.rotation.title': '旋轉範例',
+    'card.rotation.desc':
+        '使用 Alt/Option + 滾輪或雙指扭轉來旋轉畫布，並用指南針轉回正向。',
     'card.pixi.title': 'Pixi 整合',
     'card.pixi.desc':
         '與 PixiJS 整合。展示如何搭配 uē-tôo 與 PixiJS 實現高效能圖形。',
@@ -114,6 +118,17 @@ const zhTW = {
         '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> 平移上、左、下、右',
     'navigation.scroll-and-pan':
         '<kbd>滾輪</kbd> 縮放，<kbd>中鍵拖曳</kbd> 或 <kbd>空白鍵 + 左鍵拖曳</kbd> 平移（內建）',
+
+    // Rotation example
+    'rotation.title': '旋轉範例',
+    'rotation.desc':
+        '使用修飾鍵加滾輪，或雙指扭轉來旋轉畫布。兩種手勢都是在 Board 內建的平移與縮放之上額外加入的。',
+    'rotation.scroll':
+        '<kbd>Alt</kbd> / <kbd>Option</kbd> + <kbd>滾輪</kbd> 以游標為中心旋轉（滑鼠或觸控板）',
+    'rotation.touch':
+        '<strong>觸控：</strong> <kbd>雙指扭轉</kbd> 旋轉，<kbd>雙指拖曳</kbd> 平移，<kbd>捏合</kbd> 縮放',
+    'rotation.compass': '按下指南針即可將畫面轉回正向',
+    'rotation.reset': '將畫面轉回正向',
 
     // Camera Animation example
     'camera-animation.title': '鏡頭動畫',

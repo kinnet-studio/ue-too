@@ -57,6 +57,9 @@ export type TouchEventPayload = {
  * - Anchor point is the midpoint between fingers
  * - Triggers when distance delta > midpoint delta
  *
+ * **Rotate Gesture**:
+ * - Only {@link createRotatableTouchInputStateMachine} outputs it
+ *
  * **Coordinate Spaces**:
  * - Pan delta is in window pixels
  * - Zoom anchor point is in viewport coordinates
@@ -66,6 +69,11 @@ export type TouchEventPayload = {
 export type TouchOutputEvent =
     | { type: 'pan'; delta: Point }
     | { type: 'zoom'; delta: number; anchorPointInViewPort: Point }
+    | {
+          type: 'rotate';
+          deltaRotation: number;
+          anchorPointInViewPort?: Point;
+      }
     | { type: 'none' };
 
 /**

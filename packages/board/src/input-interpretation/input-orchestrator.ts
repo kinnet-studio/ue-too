@@ -200,10 +200,14 @@ export class InputOrchestrator {
                 break;
             case 'rotate':
                 // Publish to observers (parallel path)
-                this._publisher?.notifyRotate(event.deltaRotation);
+                this._publisher?.notifyRotate(
+                    event.deltaRotation,
+                    event.anchorPointInViewPort
+                );
                 // Ask CameraMux for permission and process its output
                 const rotateOutput = this._cameraMux.notifyRotationInput(
-                    event.deltaRotation
+                    event.deltaRotation,
+                    event.anchorPointInViewPort
                 );
                 this.processRotateMuxOutput(rotateOutput);
                 break;
@@ -264,7 +268,11 @@ export class InputOrchestrator {
      */
     private processRotateMuxOutput(output: CameraMuxRotationOutput): void {
         if (output.allowPassThrough) {
-            this._cameraRig.rotateBy(output.delta);
+            if (output.anchorPoint) {
+                this._cameraRig.rotateByAt(output.delta, output.anchorPoint);
+            } else {
+                this._cameraRig.rotateBy(output.delta);
+            }
         }
     }
 

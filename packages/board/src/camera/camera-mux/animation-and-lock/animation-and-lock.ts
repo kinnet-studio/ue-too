@@ -287,6 +287,7 @@ export class CameraMuxWithAnimationAndLock implements CameraMux {
      * Processes user rotation input (implements {@link CameraMux}).
      *
      * @param delta - Rotation delta in radians
+     * @param at - Anchor point in viewport coordinates; the viewport center when omitted
      * @returns Output indicating whether rotation is allowed
      *
      * @remarks
@@ -304,14 +305,19 @@ export class CameraMuxWithAnimationAndLock implements CameraMux {
      * }
      * ```
      */
-    notifyRotationInput(delta: number): CameraMuxRotationOutput {
+    notifyRotationInput(delta: number, at?: Point): CameraMuxRotationOutput {
         const result = this._rotateStateMachine.happens('userRotateByInput', {
             diff: delta,
         });
         if (result.handled && 'output' in result && result.output) {
             const output = result.output as RotateControlOutputEvent;
             if (output.type !== 'none') {
-                return { allowPassThrough: true, delta: delta };
+                // As with zoom, an anchor would pull the camera off the object
+                // it is locked on
+                if (this._panStateMachine.currentState === 'LOCKED_ON_OBJECT') {
+                    return { allowPassThrough: true, delta };
+                }
+                return { allowPassThrough: true, delta, anchorPoint: at };
             }
         }
         return { allowPassThrough: false };

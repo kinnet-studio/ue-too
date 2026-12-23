@@ -61,6 +61,7 @@ This monorepo includes comprehensive examples demonstrating various packages and
 - [**Base Example**](https://examples.ue-too.dev/base/) - Basic canvas viewport with pan, zoom, and rotate
 - [**Attach / Detach Example**](https://examples.ue-too.dev/attach-detach/) - Dynamically attach and detach a canvas from the board
 - [**Navigation Example**](https://examples.ue-too.dev/navigation/) - Keyboard-driven camera panning via `panByViewPort()`
+- [**Rotation Example**](https://examples.ue-too.dev/rotation/) - Rotate the canvas with Alt/Option + scroll or a two-finger twist
 - [**Ruler Example**](https://examples.ue-too.dev/ruler/) - Measurement ruler overlay that updates with pan and zoom
 - [**Camera Animation**](https://examples.ue-too.dev/camera-animation/) - Click to fly the camera anywhere, or back to the start, along a smooth zoom-and-pan path
 - [**Image Example**](https://examples.ue-too.dev/image-example/) - Upload and display an image on the pannable canvas
@@ -167,6 +168,26 @@ board.setTouchInputStateMachine(createOneFingerPanTouchInputStateMachine);
 ```
 
 To tweak it further, build your own variant with `expandOneFingerPanTouchInputStateMachine` and pass a function that builds it to `setTouchInputStateMachine`.
+
+Nothing rotates the canvas by default. To let your users rotate it, swap in the built-in rotatable machines, both or just one:
+
+```ts
+import {
+    Board,
+    createRotatableKmtInputStateMachine,
+    createRotatableTouchInputStateMachine,
+} from '@ue-too/board';
+
+const board = new Board(canvas);
+// Alt/Option + scroll rotates around the pointer
+board.setKmtInputStateMachine(createRotatableKmtInputStateMachine);
+// Twisting two fingers rotates; they still pan and zoom
+board.setTouchInputStateMachine(createRotatableTouchInputStateMachine);
+```
+
+If you write your own mouse parser, send `scrollWithAlt` for Alt/Option + scroll. The Pixi, Konva and Fabric integrations' parsers don't do this yet.
+
+The board has one touch machine at a time, so choose between the two-finger twist and one-finger pan. The [rotation example](https://examples.ue-too.dev/rotation/) shows both gestures, with a compass that turns the canvas back.
 
 ### A Few Things to Note
 

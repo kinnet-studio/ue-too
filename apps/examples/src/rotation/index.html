@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title data-i18n-title="rotation.title">Rotation Example</title>
+        <link rel="stylesheet" href="/theme.css" />
+        <style>
+            body {
+                margin: 0;
+            }
+            .container {
+                display: flex;
+                justify-content: center;
+                flex-direction: column;
+                align-items: center;
+                min-height: 100vh;
+                box-sizing: border-box;
+                padding: 16px 0;
+                gap: 16px;
+            }
+            .instructions {
+                background: var(--c-bg);
+                border: 1px solid var(--c-divider);
+                border-radius: 8px;
+                padding: 12px 20px;
+                max-width: 600px;
+                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+                position: relative;
+            }
+            .instructions h2 { margin: 0 0 8px 0; font-size: 16px; color: var(--c-text-1); }
+            .instructions p { margin: 0 0 6px 0; font-size: 13px; color: var(--c-text-2); line-height: 1.4; }
+            .instructions ul { margin: 4px 0 0 0; padding-left: 20px; font-size: 13px; color: var(--c-text-2); line-height: 1.6; }
+            .instructions kbd { background: var(--c-default-3); border: 1px solid var(--c-border); border-radius: 3px; padding: 1px 5px; font-size: 12px; font-family: var(--font-family-mono); }
+            .lang-bar { position: absolute; top: 12px; right: 16px; }
+            .stage { position: relative; line-height: 0; }
+            .stage canvas { border: 1px solid var(--c-divider); background-color: var(--c-bg); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1); }
+            .compass {
+                position: absolute;
+                top: 12px;
+                right: 12px;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 3px;
+                width: 56px;
+                height: 56px;
+                padding: 0;
+                border: 1px solid var(--c-border);
+                border-radius: 50%;
+                background: var(--c-bg);
+                color: var(--c-text-1);
+                font: 11px/1 var(--font-family-mono);
+                cursor: pointer;
+                touch-action: manipulation;
+            }
+            .compass:hover { border-color: var(--c-brand-1); }
+            .compass:focus-visible { outline: 2px solid var(--c-brand-1); outline-offset: 2px; }
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <div class="instructions">
+                <div class="lang-bar" id="lang-switcher-container"></div>
+                <h2 data-i18n="rotation.title">Rotation Example</h2>
+                <p data-i18n-html="rotation.desc">
+                    Rotate the board with a modifier key and the scroll wheel,
+                    or with a two-finger twist. Both are added on top of the
+                    board's built-in pan and zoom.
+                </p>
+                <ul>
+                    <li data-i18n-html="rotation.scroll">
+                        <kbd>Alt</kbd> / <kbd>Option</kbd> +
+                        <kbd>Scroll</kbd> to rotate around the pointer (mouse
+                        or trackpad)
+                    </li>
+                    <li data-i18n-html="rotation.touch">
+                        <strong>Touch:</strong> <kbd>Two-finger twist</kbd> to
+                        rotate, <kbd>Two-finger drag</kbd> to pan,
+                        <kbd>Pinch</kbd> to zoom
+                    </li>
+                    <li data-i18n="rotation.compass">
+                        Press the compass to turn the view upright again
+                    </li>
+                    <li data-i18n-html="controls.scroll-and-pan">
+                        <kbd>Scroll</kbd> to zoom,
+                        <kbd>Middle Mouse Drag</kbd> or
+                        <kbd>Space + Left Drag</kbd> to pan
+                    </li>
+                    <li data-i18n-html="controls.trackpad">
+                        <strong>Trackpad:</strong>
+                        <kbd>Two-finger drag</kbd> to pan,
+                        <kbd>Pinch</kbd> to zoom
+                    </li>
+                </ul>
+            </div>
+            <div class="stage">
+                <canvas id="graph" width="600" height="500"></canvas>
+                <button
+                    id="compass"
+                    class="compass"
+                    type="button"
+                    data-i18n-aria-label="rotation.reset"
+                    aria-label="Turn the view upright"
+                >
+                    <svg
+                        id="compass-needle"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                    >
+                        <path d="M12 1 L16 12 H8 Z" fill="#e74c3c" />
+                        <path d="M12 23 L8 12 H16 Z" fill="#95a5a6" />
+                    </svg>
+                    <span id="compass-angle">0°</span>
+                </button>
+            </div>
+        </div>
+        <script type="module" src="/i18n/setup.ts"></script>
+        <script type="module" src="main.ts"></script>
+    </body>
+</html>

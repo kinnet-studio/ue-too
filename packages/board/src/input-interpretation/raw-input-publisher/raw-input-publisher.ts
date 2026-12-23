@@ -66,11 +66,14 @@ export type RawUserZoomInputEvent = {
  * Payload for rotate input events.
  *
  * @property deltaRotation - The rotation delta in radians
+ * @property anchorPoint - The point rotated around, in viewport coordinates.
+ * Left out when rotating around the viewport center
  *
  * @category Raw Input Publisher
  */
 export type RawUserRotateInputEventPayload = {
     deltaRotation: number;
+    anchorPoint?: Point;
 };
 
 /**
@@ -143,7 +146,7 @@ export interface UserInputPublisher {
     /** Notifies subscribers of a zoom gesture */
     notifyZoom(deltaZoomAmount: number, anchorPoint: Point): void;
     /** Notifies subscribers of a rotate gesture */
-    notifyRotate(deltaRotation: number): void;
+    notifyRotate(deltaRotation: number, anchorPoint?: Point): void;
     /** Subscribes to input events */
     on<K extends keyof RawUserInputEventMap>(
         eventName: K,
@@ -249,9 +252,12 @@ export class RawUserInputPublisher implements UserInputPublisher {
         });
     }
 
-    notifyRotate(deltaRotation: number): void {
-        this.rotate.notify({ deltaRotation: deltaRotation });
-        this.all.notify({ type: 'rotate', deltaRotation: deltaRotation });
+    notifyRotate(deltaRotation: number, anchorPoint?: Point): void {
+        const payload: RawUserRotateInputEventPayload = anchorPoint
+            ? { deltaRotation, anchorPoint }
+            : { deltaRotation };
+        this.rotate.notify(payload);
+        this.all.notify({ type: 'rotate', ...payload });
     }
 
     on<K extends keyof RawUserInputEventMap>(
@@ -356,13 +362,16 @@ export class RawUserInputPublisherWithWebWorkerRelay implements UserInputPublish
         });
     }
 
-    notifyRotate(deltaRotation: number): void {
+    notifyRotate(deltaRotation: number, anchorPoint?: Point): void {
+        const payload: RawUserRotateInputEventPayload = anchorPoint
+            ? { deltaRotation, anchorPoint }
+            : { deltaRotation };
         this.webWorker.postMessage({
             type: 'notifyUserInput',
-            payload: { type: 'rotate', deltaRotation: deltaRotation },
+            payload: { type: 'rotate', ...payload },
         });
-        this.rotate.notify({ deltaRotation: deltaRotation });
-        this.all.notify({ type: 'rotate', deltaRotation: deltaRotation });
+        this.rotate.notify(payload);
+        this.all.notify({ type: 'rotate', ...payload });
     }
 
     on<K extends keyof RawUserInputEventMap>(
