@@ -14,8 +14,10 @@ board.setTouchInputStateMachine(createRotatableTouchInputStateMachine); // two-f
 ## Goals
 
 - One opt-in per input method, each usable alone, also without `Board`
-  (own parser and machine, as in the Pixi and Konva examples).
-- An app that doesn't opt in behaves exactly as before.
+  (own parser and machine). A parser must send `scrollWithAlt` for the scroll
+  gesture; `VanillaKMTEventParser` does.
+- An app that doesn't opt in behaves exactly as before, apart from one fix to
+  position limits (see Behaviour).
 - Rotation around a point is a camera rig operation, and works with either
   y-axis direction.
 - The gestures feel the same as in the rotation example.
@@ -27,6 +29,7 @@ board.setTouchInputStateMachine(createRotatableTouchInputStateMachine); // two-f
   it is the likely next step.
 - Options for sensitivity or dead zone. Snapping to angles.
 - Rotation through `KmtInputStateMachineWebWorkerProxy`.
+- Alt + scroll in the Pixi, Konva and Fabric integrations' own parsers.
 
 ## Approaches
 
@@ -45,7 +48,11 @@ board.setTouchInputStateMachine(createRotatableTouchInputStateMachine); // two-f
   `onInput('rotate')` also reports the anchor when there is one.
 - **`rotateByAt`.** Rotates, then pans so the world point under the anchor
   stays there. If rotation is clamped or restricted, it pans only for the
-  rotation that happened. Position limits still apply.
+  rotation that happened. Position limits still apply. While the camera is
+  locked on an object the mux drops the anchor, as it does for zoom.
+- **Position limits.** On an axis where the view is bigger than its limits,
+  which turning can cause, the camera is centered. Before, each pan or turn
+  threw it from one side to the other. This also changes apps that don't opt in.
 - **Scroll.** Same numbers as the example: 0.15° per pixel, at most 15° per
   event, 150 ms latch, Ctrl wins over Alt, scrolling down turns the content
   clockwise on screen for either y direction. Only `IDLE` reacts.
@@ -63,9 +70,11 @@ board.setTouchInputStateMachine(createRotatableTouchInputStateMachine); // two-f
 
 ## Compatibility
 
-A minor release (`feat(board)`). Two type-level effects, neither at runtime:
-code that implements `CameraRig` itself must add `rotateByAt`, and an
-exhaustive `switch` over `TouchOutputEvent` gains a `rotate` case.
+A minor release (`feat(board)`). Type-level effects, none at runtime: code that
+implements `CameraRig` itself must add `rotateByAt`; an exhaustive `switch` over
+`TouchOutputEvent` gains a `rotate` case; hand-written full maps over
+`KmtInputEventMapping` or `KmtInputEventOutputMapping` gain `scrollWithAlt`. A
+custom `CameraMux` must return the anchor it gets to rotate around that point.
 
 ## Composing with a user's own machine
 
