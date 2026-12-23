@@ -13,6 +13,7 @@ const en = {
     'nav.attach-detach': 'Attach / Detach',
     'nav.ruler': 'Ruler',
     'nav.navigation': 'Navigation',
+    'nav.rotation': 'Rotation',
     'nav.pixi': 'Pixi Integration',
     'nav.konva': 'Konva Integration',
     'nav.fabric': 'Fabric Integration',
@@ -35,6 +36,9 @@ const en = {
     'card.navigation.title': 'Navigation Example',
     'card.navigation.desc':
         'Advanced navigation controls. Shows more sophisticated camera and input handling.',
+    'card.rotation.title': 'Rotation Example',
+    'card.rotation.desc':
+        'Rotate the canvas with Alt/Option + scroll or a two-finger twist, and turn it upright with a compass.',
     'card.pixi.title': 'Pixi Integration',
     'card.pixi.desc':
         'Integration with PixiJS. Demonstrates how to use uē-tôo with PixiJS for high-performance graphics.',
@@ -121,6 +125,17 @@ const en = {
         '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> to pan up, left, down, right',
     'navigation.scroll-and-pan':
         '<kbd>Scroll</kbd> to zoom and <kbd>Middle Mouse Drag</kbd> or <kbd>Space + Left Drag</kbd> to pan (built-in)',
+
+    // Rotation example
+    'rotation.title': 'Rotation Example',
+    'rotation.desc':
+        "Rotate the board with a modifier key and the scroll wheel, or with a two-finger twist. Both are added on top of the board's built-in pan and zoom.",
+    'rotation.scroll':
+        '<kbd>Alt</kbd> / <kbd>Option</kbd> + <kbd>Scroll</kbd> to rotate around the pointer (mouse or trackpad)',
+    'rotation.touch':
+        '<strong>Touch:</strong> <kbd>Two-finger twist</kbd> to rotate, <kbd>Two-finger drag</kbd> to pan, <kbd>Pinch</kbd> to zoom',
+    'rotation.compass': 'Press the compass to turn the view upright again',
+    'rotation.reset': 'Turn the view upright',
 
     // Camera Animation example
     'camera-animation.title': 'Camera Animation',

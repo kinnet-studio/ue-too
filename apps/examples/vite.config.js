@@ -19,6 +19,7 @@ export default defineConfig({
                 ),
                 ruler: resolve(__dirname, 'src/ruler/index.html'),
                 navigation: resolve(__dirname, 'src/navigation/index.html'),
+                rotation: resolve(__dirname, 'src/rotation/index.html'),
                 'pixi-integration': resolve(
                     __dirname,
                     'src/pixi-integration/index.html'
