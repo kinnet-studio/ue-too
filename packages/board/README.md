@@ -185,6 +185,8 @@ board.setKmtInputStateMachine(createRotatableKmtInputStateMachine);
 board.setTouchInputStateMachine(createRotatableTouchInputStateMachine);
 ```
 
+If you write your own mouse parser, send `scrollWithAlt` for Alt/Option + scroll. The Pixi, Konva and Fabric integrations' parsers don't do this yet.
+
 The board has one touch machine at a time, so choose between the two-finger twist and one-finger pan. The [rotation example](https://examples.ue-too.dev/rotation/) shows both gestures, with a compass that turns the canvas back.
 
 ### A Few Things to Note
