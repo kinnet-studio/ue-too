@@ -169,6 +169,24 @@ board.setTouchInputStateMachine(createOneFingerPanTouchInputStateMachine);
 
 To tweak it further, build your own variant with `expandOneFingerPanTouchInputStateMachine` and pass a function that builds it to `setTouchInputStateMachine`.
 
+Nothing rotates the canvas by default. To let your users rotate it, swap in the built-in rotatable machines, both or just one:
+
+```ts
+import {
+    Board,
+    createRotatableKmtInputStateMachine,
+    createRotatableTouchInputStateMachine,
+} from '@ue-too/board';
+
+const board = new Board(canvas);
+// Alt/Option + scroll rotates around the pointer
+board.setKmtInputStateMachine(createRotatableKmtInputStateMachine);
+// Twisting two fingers rotates; they still pan and zoom
+board.setTouchInputStateMachine(createRotatableTouchInputStateMachine);
+```
+
+The board has one touch machine at a time, so choose between the two-finger twist and one-finger pan. The [rotation example](https://examples.ue-too.dev/rotation/) shows both gestures, with a compass that turns the canvas back.
+
 ### A Few Things to Note
 
 - All drawing operations should be performed in the `requestAnimationFrame` callback after the `step` function of the `Board` class instance is called, the `step` function clears the canvas.
