@@ -1,5 +1,8 @@
 # Rotation example — design
 
+> Update: the gestures have since moved into `@ue-too/board`. See
+> `2026-12-23-board-rotation-gestures-design.md`; the example now only uses them.
+
 ## Intent
 
 A page in `apps/examples` that lets visitors rotate the canvas, and shows
