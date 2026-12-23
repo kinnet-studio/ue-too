@@ -1,12 +1,14 @@
 import { Animation, NumberAnimationHelper } from '@ue-too/animate';
-import { Board, CameraMuxWithAnimationAndLock } from '@ue-too/board';
+import {
+    Board,
+    CameraMuxWithAnimationAndLock,
+    createRotatableKmtInputStateMachine,
+    createRotatableTouchInputStateMachine,
+} from '@ue-too/board';
 
 import { fitToPage } from '../fit-to-page';
 import { followInputMode } from '../input-mode';
 import { contentDegrees, resetTarget } from './compass';
-import { createRotateKmtInputStateMachine } from './rotate-kmt-machine';
-import { RotateWheelEventParser } from './rotate-wheel-parser';
-import { createTwistTouchInputStateMachine } from './twist-touch-machine';
 
 const canvas = document.getElementById('graph') as HTMLCanvasElement;
 // 600 × 500, or smaller to fit a phone or a short window; the board
@@ -20,15 +22,10 @@ followInputMode(mode => board.setInputMode(mode));
 const cameraMux = board.cameraMux as CameraMuxWithAnimationAndLock;
 const cameraRig = board.getCameraRig();
 
-// Alt/Option + scroll rotates; every other mouse, trackpad and keyboard
-// gesture is still handled by the board's own states
-board.kmtParser = new RotateWheelEventParser(
-    createRotateKmtInputStateMachine(board.kmtInputStateMachine!.context),
-    board.inputOrchestrator,
-    canvas
-);
-// Two fingers pan and zoom as usual, and rotate once they twist
-board.setTouchInputStateMachine(createTwistTouchInputStateMachine);
+// The board's default machines don't rotate; these also do, with
+// Alt/Option + scroll and with a two-finger twist
+board.setKmtInputStateMachine(createRotatableKmtInputStateMachine);
+board.setTouchInputStateMachine(createRotatableTouchInputStateMachine);
 
 const compass = document.getElementById('compass') as HTMLButtonElement;
 const needle = document.getElementById('compass-needle') as HTMLElement;
