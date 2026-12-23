@@ -61,6 +61,7 @@ This monorepo includes comprehensive examples demonstrating various packages and
 - [**Base Example**](https://examples.ue-too.dev/base/) - Basic canvas viewport with pan, zoom, and rotate
 - [**Attach / Detach Example**](https://examples.ue-too.dev/attach-detach/) - Dynamically attach and detach a canvas from the board
 - [**Navigation Example**](https://examples.ue-too.dev/navigation/) - Keyboard-driven camera panning via `panByViewPort()`
+- [**Rotation Example**](https://examples.ue-too.dev/rotation/) - Rotate the canvas with Alt/Option + scroll or a two-finger twist
 - [**Ruler Example**](https://examples.ue-too.dev/ruler/) - Measurement ruler overlay that updates with pan and zoom
 - [**Camera Animation**](https://examples.ue-too.dev/camera-animation/) - Click to fly the camera anywhere, or back to the start, along a smooth zoom-and-pan path
 - [**Image Example**](https://examples.ue-too.dev/image-example/) - Upload and display an image on the pannable canvas
