@@ -1,21 +1,9 @@
 import { type InputOrchestrator, VanillaKMTEventParser } from '@ue-too/board';
 
-import { rotateAround } from './rotate-around';
+import type { createRotateKmtInputStateMachine } from './rotate-kmt-machine';
 
-const DEGREE = Math.PI / 180;
-/** A standard mouse wheel notch is 100 pixels: 15 degrees. */
-const ROTATION_PER_PIXEL = 0.15 * DEGREE;
-const MAX_ROTATION_PER_EVENT = 15 * DEGREE;
 /** A pause this long, in milliseconds, ends a scroll. */
 const SCROLL_GAP = 150;
-
-/** How far a wheel event turns the content, in radians, clockwise positive. */
-export function wheelRotation(deltaY: number): number {
-    return Math.max(
-        -MAX_ROTATION_PER_EVENT,
-        Math.min(MAX_ROTATION_PER_EVENT, deltaY * ROTATION_PER_PIXEL)
-    );
-}
 
 /**
  * Decides whether a scroll rotates when it starts, and sticks to that until
@@ -43,32 +31,36 @@ export class WheelGestureLatch {
 }
 
 /**
- * The board's keyboard, mouse and trackpad parser, plus Alt/Option + scroll
- * to rotate around the pointer.
+ * The board's keyboard, mouse and trackpad parser, which also tells the state
+ * machine about Alt/Option + scroll, as `scrollWithAlt`.
  */
 export class RotateWheelEventParser extends VanillaKMTEventParser {
     private readonly latch = new WheelGestureLatch();
 
     constructor(
-        stateMachine: ConstructorParameters<typeof VanillaKMTEventParser>[0],
+        private readonly rotateMachine: ReturnType<
+            typeof createRotateKmtInputStateMachine
+        >,
         private readonly inputOrchestrator: InputOrchestrator,
         canvas?: HTMLCanvasElement
     ) {
-        super(stateMachine, inputOrchestrator, canvas);
+        super(rotateMachine, inputOrchestrator, canvas);
     }
 
     override scrollHandler(e: WheelEvent): void {
-        if (this.disabled || !this._canvas || !this.latch.rotates(e)) {
+        if (this.disabled || !this.latch.rotates(e)) {
             super.scrollHandler(e);
             return;
         }
         e.preventDefault();
-        const rect = this._canvas.getBoundingClientRect();
-        this.inputOrchestrator.processInputEventOutput(
-            rotateAround(wheelRotation(e.deltaY), {
-                x: e.clientX - (rect.left + rect.width / 2),
-                y: e.clientY - (rect.top + rect.height / 2),
-            })
-        );
+        const result = this.rotateMachine.happens('scrollWithAlt', {
+            x: e.clientX,
+            y: e.clientY,
+            deltaX: e.deltaX,
+            deltaY: e.deltaY,
+        });
+        if (result.handled && 'output' in result) {
+            this.inputOrchestrator.processInputEventOutput(result.output);
+        }
     }
 }

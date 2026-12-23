@@ -4,6 +4,7 @@ import { Board, CameraMuxWithAnimationAndLock } from '@ue-too/board';
 import { fitToPage } from '../fit-to-page';
 import { followInputMode } from '../input-mode';
 import { contentDegrees, resetTarget } from './compass';
+import { createRotateKmtInputStateMachine } from './rotate-kmt-machine';
 import { RotateWheelEventParser } from './rotate-wheel-parser';
 import { createTwistTouchInputStateMachine } from './twist-touch-machine';
 
@@ -20,9 +21,9 @@ const cameraMux = board.cameraMux as CameraMuxWithAnimationAndLock;
 const cameraRig = board.getCameraRig();
 
 // Alt/Option + scroll rotates; every other mouse, trackpad and keyboard
-// gesture still goes to the board's own state machine
+// gesture is still handled by the board's own states
 board.kmtParser = new RotateWheelEventParser(
-    board.kmtInputStateMachine!,
+    createRotateKmtInputStateMachine(board.kmtInputStateMachine!.context),
     board.inputOrchestrator,
     canvas
 );

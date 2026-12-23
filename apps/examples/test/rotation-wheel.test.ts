@@ -1,16 +1,21 @@
 import {
+    type Canvas,
     DefaultBoardCamera,
     DefaultCameraRig,
     InputOrchestrator,
+    ObservableInputTracker,
     createDefaultCameraMux,
 } from '@ue-too/board';
 import { describe, expect, it } from 'bun:test';
 
 import { rotateAround } from '../src/rotation/rotate-around';
 import {
+    createRotateKmtInputStateMachine,
+    wheelRotation,
+} from '../src/rotation/rotate-kmt-machine';
+import {
     RotateWheelEventParser,
     WheelGestureLatch,
-    wheelRotation,
 } from '../src/rotation/rotate-wheel-parser';
 
 describe('rotateAround', () => {
@@ -82,26 +87,24 @@ describe('RotateWheelEventParser', () => {
             viewPortWidth: 600,
             viewPortHeight: 500,
         });
-        const machineEvents: string[] = [];
+        const machine = createRotateKmtInputStateMachine(
+            new ObservableInputTracker({
+                width: 600,
+                height: 500,
+                position: { x: 50, y: 20 },
+                setCursor: () => {},
+            } as unknown as Canvas)
+        );
+        const events: string[] = [];
+        machine.onHappens(([event]) => {
+            events.push(String(event));
+        });
         const parser = new RotateWheelEventParser(
-            {
-                happens: (event: string) => {
-                    machineEvents.push(event);
-                    return { handled: false };
-                },
-            },
+            machine,
             new InputOrchestrator(
                 createDefaultCameraMux(),
                 new DefaultCameraRig({}, camera)
-            ),
-            {
-                getBoundingClientRect: () => ({
-                    left: 50,
-                    top: 20,
-                    width: 600,
-                    height: 500,
-                }),
-            } as HTMLCanvasElement
+            )
         );
         let prevented = 0;
         const scroll = (init: Partial<WheelEvent>) =>
@@ -118,42 +121,54 @@ describe('RotateWheelEventParser', () => {
             } as WheelEvent);
         return {
             camera,
+            machine,
             parser,
-            machineEvents,
+            events,
             scroll,
             prevented: () => prevented,
         };
     }
 
     it('Alt + scroll rotates around the pointer', () => {
-        const { camera, machineEvents, scroll, prevented } = setup();
+        const { camera, events, scroll, prevented } = setup();
         // (470, 190) in the window is (120, -80) from the canvas centre
-        const before = camera.convertFromViewPort2WorldSpace({
-            x: 120,
-            y: -80,
-        });
+        const pivot = { x: 120, y: -80 };
+        const before = camera.convertFromViewPort2WorldSpace(pivot);
         scroll({ altKey: true });
-        const after = camera.convertFromViewPort2WorldSpace({ x: 120, y: -80 });
+        const after = camera.convertFromViewPort2WorldSpace(pivot);
+        expect(events).toEqual(['scrollWithAlt']);
         expect(camera.rotation).toBeCloseTo((2 - 1 / 12) * Math.PI, 6);
         expect(after.x).toBeCloseTo(before.x, 6);
         expect(after.y).toBeCloseTo(before.y, 6);
         expect(prevented()).toBe(1);
-        expect(machineEvents).toEqual([]);
     });
 
-    it('leaves plain and Ctrl scrolls to the board', () => {
-        const { camera, machineEvents, scroll } = setup();
+    it('does not rotate during a Space + drag pan', () => {
+        const { camera, machine, scroll, prevented } = setup();
+        machine.happens('spacebarDown');
+        machine.happens('leftPointerDown', { x: 300, y: 200 });
+        machine.happens('leftPointerMove', { x: 310, y: 200 });
+        const state = machine.currentState;
+        scroll({ altKey: true });
+        expect(camera.rotation).toBe(0);
+        expect(machine.currentState).toBe(state);
+        // The page must not scroll, or Firefox go back a page, either
+        expect(prevented()).toBe(1);
+    });
+
+    it('leaves plain and Ctrl scrolls to the stock states', () => {
+        const { camera, events, scroll } = setup();
         scroll({});
         scroll({ altKey: true, ctrlKey: true, timeStamp: 1000 });
         expect(camera.rotation).toBe(0);
-        expect(machineEvents).toEqual(['scroll', 'scrollWithCtrl']);
+        expect(events).toEqual(['scroll', 'scrollWithCtrl']);
     });
 
     it('does nothing while disabled', () => {
-        const { camera, parser, machineEvents, scroll } = setup();
+        const { camera, parser, events, scroll } = setup();
         parser.disable();
         scroll({ altKey: true });
         expect(camera.rotation).toBe(0);
-        expect(machineEvents).toEqual([]);
+        expect(events).toEqual([]);
     });
 });

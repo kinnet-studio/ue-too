@@ -45,6 +45,10 @@ Shift + scroll often becomes sideways scrolling, so Alt/Option.
 - **Scroll.** 0.15° per pixel of `deltaY`, so a 100 px mouse notch is 15°,
   capped at 15° per event. Scrolling down turns the content clockwise. Ctrl
   wins over Alt, so a pinch always zooms.
+- **State machines.** Both gestures go through the input state machines
+  (decided with the user during review): scroll as a `scrollWithAlt` event
+  handled in `IDLE`, so it does nothing during a drag pan; twist as a
+  `TWISTING` state.
 - **Scroll latch.** Whether a scroll rotates is decided when it starts and
   holds until 150 ms pass without a wheel event. Trackpad momentum after
   Alt is released keeps rotating and never becomes a pan; pressing Alt
