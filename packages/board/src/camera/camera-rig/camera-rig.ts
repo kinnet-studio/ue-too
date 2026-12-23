@@ -118,6 +118,13 @@ export interface CameraRig extends BaseContext {
     rotateBy: (delta: number) => void;
 
     /**
+     * Rotates by a delta, keeping a viewport point stationary.
+     * @param delta - Rotation delta in radians
+     * @param at - Anchor point in viewport coordinates
+     */
+    rotateByAt: (delta: number, at: Point) => void;
+
+    /**
      * Rotates the camera to a target angle.
      * @param target - Target rotation in radians
      */
@@ -688,6 +695,7 @@ export class DefaultCameraRig implements CameraRig {
      * ```
      *
      * @see {@link rotateTo} for absolute rotation
+     * @see {@link rotateByAt} to rotate around a point other than the center
      */
     rotateBy(delta: number): void {
         const transformedDelta = this._rotateBy(
@@ -713,6 +721,37 @@ export class DefaultCameraRig implements CameraRig {
             this._config
         );
         this._camera.setPosition(transformedDestination);
+    }
+
+    /**
+     * Rotates the camera by a delta angle, keeping a viewport point stationary.
+     *
+     * @param delta - Rotation delta in radians (positive = counter-clockwise)
+     * @param at - Anchor point in viewport coordinates (center-anchored, CSS pixels)
+     *
+     * @remarks
+     * The delta goes through the same handler as {@link rotateBy}. The camera
+     * then pans so the world point under the anchor stays there, by as much as
+     * the camera really turned: at a rotation limit, the view doesn't slide.
+     * The pan obeys the usual position limits.
+     *
+     * @example
+     * ```typescript
+     * // Rotate around the cursor
+     * rig.rotateByAt(Math.PI / 12, cursorInViewPort);
+     * ```
+     *
+     * @see {@link rotateBy} to rotate around the viewport center
+     */
+    rotateByAt(delta: number, at: Point): void {
+        const anchorInWorld = this._camera.convertFromViewPort2WorldSpace(at);
+        this.rotateBy(delta);
+        this.panByWorld(
+            PointCal.subVector(
+                anchorInWorld,
+                this._camera.convertFromViewPort2WorldSpace(at)
+            )
+        );
     }
 
     /**

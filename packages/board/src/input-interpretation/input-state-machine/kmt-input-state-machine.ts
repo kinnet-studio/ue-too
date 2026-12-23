@@ -166,7 +166,8 @@ type ZoomEventOutput = {
  * **Event Types**:
  * - **pan**: Camera translation with delta in viewport coordinates
  * - **zoom**: Camera scale change with anchor point in viewport coordinates
- * - **rotate**: Camera rotation change (currently unused in KMT)
+ * - **rotate**: Camera rotation change, around an anchor point or else the
+ *   viewport center (only {@link createRotatableKmtInputStateMachine} outputs it)
  * - **cursor**: Cursor style change request (handled by state uponEnter/beforeExit)
  * - **none**: No action required
  *
@@ -179,7 +180,11 @@ type ZoomEventOutput = {
 export type KmtOutputEvent =
     | { type: 'pan'; delta: Point }
     | { type: 'zoom'; delta: number; anchorPointInViewPort: Point }
-    | { type: 'rotate'; deltaRotation: number }
+    | {
+          type: 'rotate';
+          deltaRotation: number;
+          anchorPointInViewPort?: Point;
+      }
     | { type: 'cursor'; style: CursorStyle }
     | { type: 'none' };
 

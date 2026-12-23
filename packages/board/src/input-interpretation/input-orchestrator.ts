@@ -200,12 +200,18 @@ export class InputOrchestrator {
                 break;
             case 'rotate':
                 // Publish to observers (parallel path)
-                this._publisher?.notifyRotate(event.deltaRotation);
+                this._publisher?.notifyRotate(
+                    event.deltaRotation,
+                    event.anchorPointInViewPort
+                );
                 // Ask CameraMux for permission and process its output
                 const rotateOutput = this._cameraMux.notifyRotationInput(
                     event.deltaRotation
                 );
-                this.processRotateMuxOutput(rotateOutput);
+                this.processRotateMuxOutput(
+                    rotateOutput,
+                    event.anchorPointInViewPort
+                );
                 break;
             case 'cursor':
                 // Cursor changes are handled by the state machine's uponEnter/beforeExit methods
@@ -257,14 +263,22 @@ export class InputOrchestrator {
      * Processes rotation output from CameraMux and executes the rotation operation if permitted.
      *
      * @param output - The rotation output from CameraMux containing permission and potentially modified delta
+     * @param anchorPoint - The viewport point to rotate around; the viewport center when omitted
      *
      * @remarks
      * CameraMux may deny the operation or modify the rotation delta to enforce constraints
      * like rotation limits or animation states.
      */
-    private processRotateMuxOutput(output: CameraMuxRotationOutput): void {
+    private processRotateMuxOutput(
+        output: CameraMuxRotationOutput,
+        anchorPoint?: Point
+    ): void {
         if (output.allowPassThrough) {
-            this._cameraRig.rotateBy(output.delta);
+            if (anchorPoint) {
+                this._cameraRig.rotateByAt(output.delta, anchorPoint);
+            } else {
+                this._cameraRig.rotateBy(output.delta);
+            }
         }
     }
 
