@@ -35,6 +35,7 @@ export const KMT_SAMPLE_PAYLOADS: Record<string, unknown> = {
     pointerMove: { x: 120, y: 110 },
     scroll: { deltaX: 0, deltaY: -100, x: 100, y: 100 },
     scrollWithCtrl: { deltaX: 0, deltaY: -100, x: 100, y: 100 },
+    scrollWithAlt: { deltaX: 0, deltaY: -100, x: 100, y: 100 },
 };
 
 /** Default fire-button payloads for the touch input machine. @category Types */
