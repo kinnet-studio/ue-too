@@ -2,6 +2,7 @@ import type { EventArgs, EventResult } from '@ue-too/being';
 
 import type { KmtInputEventMapping } from '../../input-interpretation/input-state-machine';
 import type { InputOrchestrator } from '../input-orchestrator';
+import { WheelRotationLatch } from './wheel-rotation-latch';
 
 /**
  * Interface for KMT (Keyboard/Mouse/Trackpad) event parsers.
@@ -177,6 +178,7 @@ export class VanillaKMTEventParser implements KMTEventParser {
     private _orchestrator: InputOrchestrator;
     private _keyfirstPressed: Map<string, boolean>;
     private _abortController: AbortController;
+    private _wheelRotationLatch = new WheelRotationLatch();
     protected _canvas?: HTMLCanvasElement | SVGSVGElement;
 
     constructor(
@@ -257,7 +259,10 @@ export class VanillaKMTEventParser implements KMTEventParser {
     protected processEvent<K extends keyof KmtInputEventMapping>(
         ...args: EventArgs<KmtInputEventMapping, K>
     ): void {
-        const result = this._stateMachine.happens(...args);
+        this.forwardOutput(this._stateMachine.happens(...args));
+    }
+
+    private forwardOutput(result: EventResult<any>): void {
         if (
             result.handled &&
             'output' in result &&
@@ -328,21 +333,26 @@ export class VanillaKMTEventParser implements KMTEventParser {
     scrollHandler(e: WheelEvent) {
         if (this._disabled) return;
         e.preventDefault();
+        const payload = {
+            x: e.clientX,
+            y: e.clientY,
+            deltaX: e.deltaX,
+            deltaY: e.deltaY,
+        };
+        const rotates = this._wheelRotationLatch.rotates(e);
         if (e.ctrlKey) {
-            this.processEvent('scrollWithCtrl', {
-                x: e.clientX,
-                y: e.clientY,
-                deltaX: e.deltaX,
-                deltaY: e.deltaY,
-            });
-        } else {
-            this.processEvent('scroll', {
-                x: e.clientX,
-                y: e.clientY,
-                deltaX: e.deltaX,
-                deltaY: e.deltaY,
-            });
+            this.processEvent('scrollWithCtrl', payload);
+            return;
         }
+        if (rotates) {
+            const result = this._stateMachine.happens('scrollWithAlt', payload);
+            if (result.handled) {
+                this.forwardOutput(result);
+                return;
+            }
+        }
+        // Also for machines that don't rotate: to them, Alt changes nothing
+        this.processEvent('scroll', payload);
     }
 
     keypressHandler(e: KeyboardEvent) {

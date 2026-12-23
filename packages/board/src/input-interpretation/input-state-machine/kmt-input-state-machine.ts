@@ -111,6 +111,9 @@ export type ScrollWithCtrlEventPayload = {
  * - **spacebarDown/Up**: Spacebar for pan mode
  * - **scroll**: Regular scroll (pan or zoom depending on device)
  * - **scrollWithCtrl**: Ctrl + scroll (always zoom)
+ * - **scrollWithAlt**: Alt/Option + scroll. No stock state handles it, so
+ *   {@link VanillaKMTEventParser} sends `scroll` instead; see
+ *   {@link createRotatableKmtInputStateMachine}
  * - **disable/enable**: Temporarily disable/enable input processing
  *
  * @category Input State Machine - KMT
@@ -126,6 +129,7 @@ export type KmtInputEventMapping = {
     cursorOnElement: EmptyPayload;
     scroll: ScrollWithCtrlEventPayload;
     scrollWithCtrl: ScrollWithCtrlEventPayload;
+    scrollWithAlt: ScrollWithCtrlEventPayload;
     middlePointerDown: PointerEventPayload;
     middlePointerUp: PointerEventPayload;
     middlePointerMove: PointerEventPayload;
@@ -202,6 +206,7 @@ export type KmtInputEventOutputMapping = {
     middlePointerMove: KmtOutputEvent;
     scroll: KmtOutputEvent;
     scrollWithCtrl: KmtOutputEvent;
+    scrollWithAlt: KmtOutputEvent;
     leftPointerMove: KmtOutputEvent;
 };
 
@@ -821,6 +826,11 @@ export class KmtInputStateMachineWebWorkerProxy extends TemplateStateMachine<
             keyof KmtInputEventMapping | string
         >
     ): EventResult<KmtInputStates> {
+        // The worker's answer comes too late for the parser to fall back to a
+        // plain scroll, so have it do that right away
+        if (args[0] === 'scrollWithAlt') {
+            return { handled: false };
+        }
         this._webworker.postMessage({
             type: 'kmtInputStateMachine',
             event: args[0],

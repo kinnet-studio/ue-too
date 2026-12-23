@@ -21,6 +21,7 @@ import { InputOrchestrator } from '../input-interpretation/input-orchestrator';
 import {
     CanvasDimensions,
     CanvasProxy,
+    KmtInputContext,
     KmtInputMode,
     KmtInputStateMachine,
     ObservableInputTracker,
@@ -656,6 +657,59 @@ export default class Board {
     }
 
     /**
+     * Swaps the state machine that turns keyboard, mouse and trackpad input
+     * into camera moves.
+     *
+     * @param createMachine - Builds the machine from the board's own input
+     * context, e.g. {@link createRotatableKmtInputStateMachine},
+     * {@link createKmtInputStateMachine}, or your own function wrapping
+     * {@link expandKmtInputStateMachine}
+     * @returns The machine `createMachine` built, with its real type
+     *
+     * @remarks
+     * The board installs a new {@link VanillaKMTEventParser} driving the
+     * machine, through the {@link kmtParser} setter. A disabled parser stays
+     * disabled. Because the machine shares the board's input context,
+     * {@link setInputMode} and {@link alignCoordinateSystem} keep applying to
+     * it.
+     *
+     * {@link kmtParser} and {@link kmtInputStateMachine} return the new
+     * machine afterwards, but keep their stock type; use the return value
+     * when you need the machine's real type.
+     *
+     * To use a custom parser instead, build it with the machine and assign it
+     * to {@link kmtParser}.
+     *
+     * @example
+     * Rotate with Alt/Option + scroll:
+     * ```typescript
+     * const board = new Board(canvas);
+     * board.setKmtInputStateMachine(createRotatableKmtInputStateMachine);
+     * ```
+     *
+     * @example
+     * Back to the default:
+     * ```typescript
+     * board.setKmtInputStateMachine(createKmtInputStateMachine);
+     * ```
+     */
+    setKmtInputStateMachine<Machine extends StateMachine>(
+        createMachine: (context: KmtInputContext) => Machine
+    ): Machine {
+        const machine = createMachine(this._observableInputTracker);
+        const parser = new VanillaKMTEventParser(
+            machine,
+            this._inputOrchestrator,
+            this._canvasElement
+        );
+        if (this._kmtParser.disabled) {
+            parser.disable();
+        }
+        this.kmtParser = parser;
+        return machine;
+    }
+
+    /**
      * @description The parser used to handle touch events. The default parser is the DefaultTouchParser.
      * You can have your own parser by implementing the BoardTouchParser interface.
      */
@@ -708,6 +762,7 @@ export default class Board {
      *
      * @param createMachine - Builds the machine from the board's own touch
      * context, e.g. {@link createOneFingerPanTouchInputStateMachine},
+     * {@link createRotatableTouchInputStateMachine},
      * {@link createTouchInputStateMachine}, or your own function wrapping an
      * `expand...` helper
      * @returns The machine `createMachine` built, with its real type
