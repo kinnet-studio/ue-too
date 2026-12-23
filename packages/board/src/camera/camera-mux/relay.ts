@@ -83,10 +83,14 @@ export class Relay implements CameraMux {
      * Processes rotation input by always allowing it through unchanged.
      *
      * @param deltaRotation - Change in rotation in radians
-     * @returns Output allowing passthrough with the original delta
+     * @param anchorPoint - Point to rotate around in viewport coordinates
+     * @returns Output allowing passthrough with the original parameters
      */
-    notifyRotationInput(deltaRotation: number): CameraMuxRotationOutput {
-        return { allowPassThrough: true, delta: deltaRotation };
+    notifyRotationInput(
+        deltaRotation: number,
+        anchorPoint?: Point
+    ): CameraMuxRotationOutput {
+        return { allowPassThrough: true, delta: deltaRotation, anchorPoint };
     }
 }
 

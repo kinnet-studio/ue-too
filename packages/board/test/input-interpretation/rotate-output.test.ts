@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
     DefaultBoardCamera,
+    createCameraMuxWithAnimationAndLock,
     createDefaultCameraMux,
     createDefaultCameraRig,
 } from '../../src/camera';
@@ -44,6 +45,26 @@ describe('InputOrchestrator rotate output', () => {
         expect(published).toEqual([
             { type: 'rotate', deltaRotation: 0.4, anchorPoint: anchor },
         ]);
+    });
+
+    it('does not move a camera that is locked on an object', () => {
+        const camera = new DefaultBoardCamera();
+        const mux = createCameraMuxWithAnimationAndLock();
+        mux.panStateMachine.happens('lockedOnObjectPanToInput', {
+            target: { x: 0, y: 0 },
+        });
+        expect(mux.panStateMachine.currentState).toBe('LOCKED_ON_OBJECT');
+        new InputOrchestrator(
+            mux,
+            createDefaultCameraRig(camera)
+        ).processInputEventOutput({
+            type: 'rotate',
+            deltaRotation: 0.4,
+            anchorPointInViewPort: { x: 120, y: -80 },
+        });
+        expect(camera.rotation).toBeCloseTo(0.4, 6);
+        expect(camera.position.x).toBeCloseTo(0, 6);
+        expect(camera.position.y).toBeCloseTo(0, 6);
     });
 
     it('rotates around the view centre without an anchor', async () => {

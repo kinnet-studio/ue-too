@@ -164,6 +164,36 @@ describe('createRotatableKmtInputStateMachine', () => {
     });
 });
 
+describe('a parser that overrides processEvent', () => {
+    it('sees Alt + scroll', () => {
+        const seen: string[] = [];
+        class LoggingParser extends VanillaKMTEventParser {
+            protected processEvent(
+                ...args: Parameters<VanillaKMTEventParser['processEvent']>
+            ): void {
+                seen.push(args[0]);
+                super.processEvent(...args);
+            }
+        }
+        const { parser } = setup();
+        const logging = new LoggingParser(
+            parser.stateMachine,
+            parser['_orchestrator']
+        );
+        logging.scrollHandler({
+            deltaX: 0,
+            deltaY: 100,
+            clientX: 0,
+            clientY: 0,
+            timeStamp: 0,
+            altKey: true,
+            ctrlKey: false,
+            preventDefault: () => {},
+        } as WheelEvent);
+        expect(seen).toEqual(['scrollWithAlt']);
+    });
+});
+
 describe('Alt + scroll on machines that do not rotate', () => {
     for (const mode of ['kmt', 'trackpad'] as const) {
         it(`does what a plain scroll does on the stock machine (${mode})`, () => {

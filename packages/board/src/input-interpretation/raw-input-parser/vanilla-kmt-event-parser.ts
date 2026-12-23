@@ -259,10 +259,16 @@ export class VanillaKMTEventParser implements KMTEventParser {
     protected processEvent<K extends keyof KmtInputEventMapping>(
         ...args: EventArgs<KmtInputEventMapping, K>
     ): void {
-        this.forwardOutput(this._stateMachine.happens(...args));
-    }
-
-    private forwardOutput(result: EventResult<any>): void {
+        const result = this._stateMachine.happens(...args);
+        const [event, payload] = args;
+        if (event === 'scrollWithAlt' && !result.handled) {
+            // The machine doesn't rotate: to it, Alt changes nothing
+            this.processEvent(
+                'scroll',
+                payload as KmtInputEventMapping['scroll']
+            );
+            return;
+        }
         if (
             result.handled &&
             'output' in result &&
@@ -344,15 +350,8 @@ export class VanillaKMTEventParser implements KMTEventParser {
             this.processEvent('scrollWithCtrl', payload);
             return;
         }
-        if (rotates) {
-            const result = this._stateMachine.happens('scrollWithAlt', payload);
-            if (result.handled) {
-                this.forwardOutput(result);
-                return;
-            }
-        }
-        // Also for machines that don't rotate: to them, Alt changes nothing
-        this.processEvent('scroll', payload);
+        // Falls back to a plain scroll when the machine doesn't rotate
+        this.processEvent(rotates ? 'scrollWithAlt' : 'scroll', payload);
     }
 
     keypressHandler(e: KeyboardEvent) {

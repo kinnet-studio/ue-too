@@ -74,6 +74,7 @@ export type CameraMuxZoomOutput =
  * This type uses discriminated unions for type-safe flow control:
  * - When `allowPassThrough` is `true`, the `delta` property is available
  * - When `allowPassThrough` is `false`, rotation is blocked
+ * - Without an `anchorPoint`, the camera rotates around the viewport center
  *
  * @example
  * ```typescript
@@ -86,7 +87,7 @@ export type CameraMuxZoomOutput =
  * @category Input Flow Control
  */
 export type CameraMuxRotationOutput =
-    | { allowPassThrough: true; delta: number }
+    | { allowPassThrough: true; delta: number; anchorPoint?: Point }
     | { allowPassThrough: false };
 
 /**
@@ -115,8 +116,8 @@ export type CameraMuxRotationOutput =
  *   notifyZoomInput(delta: number, anchor: Point): CameraMuxZoomOutput {
  *     return { allowPassThrough: true, delta, anchorPoint: anchor };
  *   }
- *   notifyRotationInput(delta: number): CameraMuxRotationOutput {
- *     return { allowPassThrough: true, delta };
+ *   notifyRotationInput(delta: number, anchor?: Point): CameraMuxRotationOutput {
+ *     return { allowPassThrough: true, delta, anchorPoint: anchor };
  *   }
  * }
  *
@@ -162,7 +163,11 @@ export interface CameraMux {
      * Processes a rotation input request.
      *
      * @param deltaRotation - Change in rotation in radians
-     * @returns Output indicating if rotation is allowed and the delta to apply
+     * @param anchorPoint - Point to rotate around in viewport coordinates; the viewport center when omitted
+     * @returns Output indicating if rotation is allowed and the parameters to apply
      */
-    notifyRotationInput(deltaRotation: number): CameraMuxRotationOutput;
+    notifyRotationInput(
+        deltaRotation: number,
+        anchorPoint?: Point
+    ): CameraMuxRotationOutput;
 }
